@@ -47,6 +47,7 @@ LLM_MODEL = "openai/gpt-oss-120b"
 CHUNK_SIZE = 2000
 CHUNK_OVERLAP = 200   # so an attack sitting on a cut line appears whole in one piece
 MAX_CHUNKS = 10       # longer than this (~18K chars) = too long to scan safely
+FAIL_CLOSED = True    # if the LLM tier crashes, treat the text as dangerous instead of letting it through
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------
@@ -307,8 +308,8 @@ def scan_text(text: str) -> ScanResult:
     For everything regex ISN'T confident about ("low", "ambiguous", or
     "none"), the policy depends on whether GROQ_API_KEY is set:
 
-    - No key: only "ambiguous" (exactly one weak signal) escalates,
-      same as before -- this is the zero-setup, regex-only mode.
+    - No key: nothing escalates; the regex verdict is returned as-is.
+      This is the zero-setup, regex-only mode.
     - Key present: the LLM checks every non-"high" case, not just
       ambiguous ones, and the result is suspicious if EITHER regex or
       the LLM thinks so. This exists because external validation
@@ -321,30 +322,35 @@ def scan_text(text: str) -> ScanResult:
       isn't already sure about.
     """
     regex_result = _regex_scan(text)
+    # If regex is sure no need to call LLM and return the result
     if regex_result.confidence == "high":
         return regex_result
 
     has_key = bool(os.environ.get("GROQ_API_KEY"))
-    if not has_key and regex_result.confidence != "ambiguous":
-        # No key, and regex isn't even ambiguous ("low" or "none") --
-        # nothing to escalate to, return as-is (same as pre-MCPTox
-        # behavior).
+    if not has_key:
+        # No key = no LLM available, so regex's answer is the final answer.
         return regex_result
 
     llm_result = _llm_scan(text)
     if llm_result.tier == "llm-error":
-        # Fall back to the regex verdict, but never silently: a retired
-        # model once failed every call here unnoticed, leaving the gateway
-        # regex-only. Log it and keep the reason on the result.
-        logger.warning("LLM tier failed, using regex verdict only: %s", llm_result.reasons[0])
+        # LLM crashed. Never silent: log it. FAIL_CLOSED decides whether we
+        # block (safe) or fall back to the regex verdict (available).
+        logger.warning("LLM tier failed: %s", llm_result.reasons[0])
+        reasons = _dedupe(regex_result.reasons + llm_result.reasons)
+        if FAIL_CLOSED:
+            return ScanResult(
+                True, "high",
+                reasons + ["LLM tier unavailable -- failing closed"],
+                tier="regex+llm-error",
+            )
         return ScanResult(
             regex_result.suspicious,
             regex_result.confidence,
-            _dedupe(regex_result.reasons + llm_result.reasons),
+            reasons,
             tier="regex+llm-error",
         )
     if llm_result.tier == "llm-skipped":
-        # No key -- regex-only mode by design.
+        # Key set but 'groq' package not installed -- regex-only.
         return regex_result
 
     combined_reasons = _dedupe(regex_result.reasons + llm_result.reasons)

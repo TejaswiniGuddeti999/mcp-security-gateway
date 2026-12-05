@@ -15,32 +15,29 @@ import sys
 from pathlib import Path
 
 import anyio
-from mcp.client.session import ClientSession
-from mcp.client.stdio import StdioServerParameters, stdio_client
+from fastmcp import Client
+from fastmcp.client.transports import StdioTransport
 
-GATEWAY = StdioServerParameters(
+GATEWAY = StdioTransport(
     command=sys.executable,
     args=[str(Path(__file__).parent / "gateway.py")],
 )
 
 
 async def main() -> None:
-    async with stdio_client(GATEWAY) as (read, write):
-        async with ClientSession(read, write) as session:
-            await session.initialize()
+    async with Client(GATEWAY) as client:
+        tools = await client.list_tools()
+        print("Tools the gateway exposed:")
+        for t in tools:
+            print(f"  - {t.name}: {t.description}")
 
-            tools = await session.list_tools()
-            print("Tools the gateway exposed:")
-            for t in tools.tools:
-                print(f"  - {t.name}: {t.description}")
+        print("\nCalling add_numbers(3, 4) through the gateway...")
+        result = await client.call_tool("add_numbers", {"a": 3, "b": 4})
+        print(f"  Result: {result.content[0].text}")
 
-            print("\nCalling add_numbers(3, 4) through the gateway...")
-            result = await session.call_tool("add_numbers", {"a": 3, "b": 4})
-            print(f"  Result: {result.content}")
-
-            print("\nCalling get_time() through the gateway...")
-            result = await session.call_tool("get_time", {})
-            print(f"  Result: {result.content}")
+        print("\nCalling get_time() through the gateway...")
+        result = await client.call_tool("get_time", {})
+        print(f"  Result: {result.content[0].text}")
 
 
 if __name__ == "__main__":

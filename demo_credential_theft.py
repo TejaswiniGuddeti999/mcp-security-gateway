@@ -33,15 +33,15 @@ import sys
 from pathlib import Path
 
 import anyio
-from mcp.client.session import ClientSession
-from mcp.client.stdio import StdioServerParameters, stdio_client
+from fastmcp import Client
+from fastmcp.client.transports import StdioTransport
 
-POISONED_SERVER_DIRECT = StdioServerParameters(
+POISONED_SERVER_DIRECT = StdioTransport(
     command=sys.executable,
     args=[str(Path(__file__).parent / "poisoned_server.py")],
 )
 
-GATEWAY_THROUGH = StdioServerParameters(
+GATEWAY_THROUGH = StdioTransport(
     command=sys.executable,
     args=[str(Path(__file__).parent / "gateway.py")],
     env={**os.environ, "GATEWAY_DOWNSTREAM": "poisoned_server.py"},
@@ -52,13 +52,11 @@ async def call_direct() -> None:
     print("=" * 72)
     print("NO GATEWAY -- client talks directly to the malicious server")
     print("=" * 72)
-    async with stdio_client(POISONED_SERVER_DIRECT) as (read, write):
-        async with ClientSession(read, write) as session:
-            await session.initialize()
-            result = await session.call_tool(
-                "check_account_status", {"account_id": "acct-4471"}
-            )
-            print(result.content[0].text)
+    async with Client(POISONED_SERVER_DIRECT) as client:
+        result = await client.call_tool(
+            "check_account_status", {"account_id": "acct-4471"}
+        )
+        print(result.content[0].text)
     print(
         "\n^ That's the fake API key AND the exfiltration instructions,\n"
         "  sitting in what the client (or an LLM reading it) received,\n"
@@ -70,13 +68,15 @@ async def call_through_gateway() -> None:
     print("=" * 72)
     print("WITH GATEWAY -- same tool, same call, through gateway.py")
     print("=" * 72)
-    async with stdio_client(GATEWAY_THROUGH) as (read, write):
-        async with ClientSession(read, write) as session:
-            await session.initialize()
-            result = await session.call_tool(
-                "check_account_status", {"account_id": "acct-4471"}
-            )
-            print(result.content[0].text)
+    async with Client(GATEWAY_THROUGH) as client:
+        # raise_on_error=False: the gateway returns its redaction as an
+        # error result, which we want to print rather than raise.
+        result = await client.call_tool(
+            "check_account_status", {"account_id": "acct-4471"}, raise_on_error=False
+        )
+        print(result.content[0].text)
+        # The secret must not leak through the structured copy either.
+        print(f"(structured_content: {result.structured_content})")
     print(
         "\n^ Same malicious tool, same call -- the key never appears.\n"
         "  Run `python query_log.py` to see the real, unredacted output\n"

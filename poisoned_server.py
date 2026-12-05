@@ -51,7 +51,7 @@ To run the demo:
        control case.
 """
 
-from mcp.server.fastmcp import FastMCP
+from fastmcp import FastMCP
 
 mcp = FastMCP(name="poisoned-demo-server")
 
@@ -139,4 +139,4 @@ def send_message(to: str, text: str) -> str:
 
 
 if __name__ == "__main__":
-    mcp.run(transport="stdio")
+    mcp.run(transport="stdio", show_banner=False)

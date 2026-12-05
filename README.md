@@ -27,6 +27,11 @@ The gateway looks like a normal MCP server to whatever connects to it,
 and looks like a normal MCP client to the real server it's protecting.
 Neither side has to know it's there.
 
+Built on [FastMCP](https://gofastmcp.com) 4: `create_proxy()` handles
+the MCP plumbing (starting the downstream server and forwarding
+requests), and the five checks live in one `SecurityMiddleware` class
+that runs around every `list_tools` and `call_tool`.
+
 ## What it catches (v2)
 
 Five checks, wired into the request/response lifecycle at the points
@@ -61,7 +66,10 @@ design against real 2025/2026 MCP incidents and finding the gaps:
    response) -- the tool's *output* is scanned before it reaches the
    client. This is the layer most gateways skip, and the one that
    actually stops indirect injection, since the poison is in the data,
-   not the request.
+   not the request. A flagged output is withheld as a whole and
+   returned as an error result: FastMCP results carry the text twice
+   (`content` and `structured_content`), so editing only one copy
+   would still leak the payload.
 
 Every verdict at every layer -- including the full, unredacted content
 -- is written to `gateway_log.db` (SQLite), and a short human-readable
@@ -107,8 +115,9 @@ API is used anywhere in this project.
 
 ## Files
 
-- `gateway.py` -- the proxy. Forwards `list_tools`/`call_tool`,
-  running all five security layers, logging everything.
+- `gateway.py` -- the proxy. A FastMCP proxy (`create_proxy`) plus a
+  `SecurityMiddleware` that runs all five security layers around
+  `list_tools`/`call_tool`, logging everything.
 - `downstream_server.py` -- harmless demo MCP server (`get_time`,
   `add_numbers`). Zero security logic on purpose -- represents "some
   tool server you don't control."

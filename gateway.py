@@ -58,6 +58,8 @@ Run it with the MCP Inspector to test interactively:
 
 import json
 import os
+import shlex
+import shutil
 import sys
 from pathlib import Path
 
@@ -76,16 +78,35 @@ try:
 except ImportError:
     pass  # python-dotenv is optional; GROQ_API_KEY can also come from the real env
 
-# The downstream server this gateway is protecting. Defaults to the
-# harmless demo server; set GATEWAY_DOWNSTREAM=poisoned_server.py to
-# point the gateway at the deliberately malicious demo server instead.
-# sys.executable = the same Python running the gateway (the .venv one,
-# which has fastmcp installed), so the downstream server can import it.
+# The downstream server this gateway is protecting. Two ways to choose it:
+#
+#   GATEWAY_DOWNSTREAM_CMD = any command that starts an MCP server, e.g.
+#       npx -y @modelcontextprotocol/server-filesystem D:\some\sandbox
+#     Use this for real, third-party servers.
+#
+#   GATEWAY_DOWNSTREAM = a Python file in this folder (default:
+#       downstream_server.py; or poisoned_server.py for the attack demo).
+#     It runs with sys.executable = the same Python running the gateway
+#     (the .venv one, which has fastmcp installed).
+DOWNSTREAM_CMD = os.environ.get("GATEWAY_DOWNSTREAM_CMD")
 DOWNSTREAM_SCRIPT = os.environ.get("GATEWAY_DOWNSTREAM", "downstream_server.py")
-DOWNSTREAM = StdioTransport(
-    command=sys.executable,
-    args=[str(Path(__file__).parent / DOWNSTREAM_SCRIPT)],
-)
+
+
+def _downstream_transport() -> StdioTransport:
+    if DOWNSTREAM_CMD:
+        # Windows paths use backslashes, so only use POSIX splitting off Windows.
+        parts = shlex.split(DOWNSTREAM_CMD, posix=(os.name != "nt"))
+        parts = [p.strip('"') for p in parts]
+        # shutil.which finds the real program, e.g. npx -> npx.cmd on Windows.
+        command = shutil.which(parts[0]) or parts[0]
+        return StdioTransport(command=command, args=parts[1:])
+    return StdioTransport(
+        command=sys.executable,
+        args=[str(Path(__file__).parent / DOWNSTREAM_SCRIPT)],
+    )
+
+
+DOWNSTREAM = _downstream_transport()
 
 
 def _extract_text(content_items) -> str:

@@ -369,6 +369,23 @@ directly) for a while to see what your real usage looks like, populate
 `allowed_tools`/`trusted_destinations` accordingly, then flip back to
 `"enforce"`.
 
+### Choosing the server and the allowlist
+
+| Environment variable | What it does | Default |
+|---|---|---|
+| `GATEWAY_DOWNSTREAM` | a Python server file in this folder | `downstream_server.py` |
+| `GATEWAY_DOWNSTREAM_CMD` | any command that starts an MCP server (overrides the line above) | not set |
+| `GATEWAY_ALLOWLIST` | path to a different allowlist file | `allowlist.json` here |
+
+For example, to put the official filesystem server behind the gateway
+with its own warn-mode allowlist (PowerShell):
+
+```powershell
+$env:GATEWAY_DOWNSTREAM_CMD = "npx -y @modelcontextprotocol/server-filesystem D:\some\sandbox"
+$env:GATEWAY_ALLOWLIST = "D:\some\audit\allowlist.json"
+python gateway.py
+```
+
 ## Try it with the real MCP Inspector (optional)
 
 ```bash

@@ -21,9 +21,14 @@ Two checks live here, both driven by allowlist.json:
 """
 
 import json
+import os
 from pathlib import Path
 
-ALLOWLIST_FILE = Path(__file__).parent / "allowlist.json"
+# GATEWAY_ALLOWLIST = path to a different allowlist file (e.g. one per
+# audited server); defaults to allowlist.json next to this file.
+ALLOWLIST_FILE = Path(
+    os.environ.get("GATEWAY_ALLOWLIST") or Path(__file__).parent / "allowlist.json"
+)
 
 DEFAULT_ALLOWLIST = {
     "mode": "warn",
@@ -35,6 +40,10 @@ DEFAULT_ALLOWLIST = {
 
 def load_allowlist() -> dict:
     if not ALLOWLIST_FILE.exists():
+        if os.environ.get("GATEWAY_ALLOWLIST"):
+            # A path was given on purpose: a typo must not silently drop
+            # the gateway into the permissive default.
+            raise FileNotFoundError(f"GATEWAY_ALLOWLIST file not found: {ALLOWLIST_FILE}")
         return dict(DEFAULT_ALLOWLIST)
     with open(ALLOWLIST_FILE, encoding="utf-8") as f:
         data = json.load(f)

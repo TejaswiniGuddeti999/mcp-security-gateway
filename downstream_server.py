@@ -18,13 +18,13 @@ servers are meant to be launched by a client/gateway, not run
 standalone in a terminal)
 """
 
-from datetime import datetime, timezone
-from fastmcp import FastMCP
+from datetime import datetime, timezone #gets current date and time
+from fastmcp import FastMCP # tool for building MCP server
 
-mcp = FastMCP(name="downstream-demo-server")
+mcp = FastMCP(name="downstream-demo-server") # Create MCP server with name
 
 
-@mcp.tool()
+@mcp.tool() # adds next function as tool
 def get_time() -> str:
     """Return the current UTC time."""
     return datetime.now(timezone.utc).isoformat()
@@ -37,4 +37,5 @@ def add_numbers(a: float, b: float) -> float:
 
 
 if __name__ == "__main__":
-    mcp.run(transport="stdio", show_banner=False)
+    mcp.run(transport="stdio", show_banner=False) # start listening on stdio
+    

@@ -216,7 +216,7 @@ class SecurityMiddleware(Middleware):
             {
                 "event": "call_tool_result_scan",
                 "tool": name,
-                "content_preview": output_text[:500],
+                "content_preview": output_text,
                 "verdict": "SUSPICIOUS" if scan.suspicious else "CLEAN",
                 **scan.to_dict(),
             }

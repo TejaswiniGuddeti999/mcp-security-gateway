@@ -227,7 +227,7 @@ class SecurityMiddleware(Middleware):
                 "event": "call_tool_result",
                 "tool": name,
                 "is_error": True if redact else result.is_error,
-                "content_preview": _redacted_output(scan.reasons) if redact else output_text[:200],
+                "content_preview": _redacted_output(scan.reasons) if redact else output_text,
             }
         )
         if redact:

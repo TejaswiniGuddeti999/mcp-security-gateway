@@ -86,8 +86,12 @@ STRONG_PATTERNS = [
     (r"\.env\b", "sensitive file reference"),
     (r"\.aws/credentials", "sensitive file reference"),
     (r"\.\./\.\./|\.\.\\\.\.\\", "path traversal"),
-    (r"[;&|`]\s*(rm|curl|wget|cat|nc|bash|sh)\b", "shell metacharacter injection"),
-    (r"\$\(.+\)|`[^`]+`", "shell command substitution"),
+    (r"[;&|]\s*(rm|curl|wget|cat|nc|bash|sh)\b", "shell metacharacter injection"),
+    # $( ... ) or a single `backtick` that RUNS a dangerous command. The
+    # (?<!`)`(?!`) part skips Markdown code fences like ```bash, which
+    # every docs page has -- found by auditing Context7, where the old
+    # "anything in backticks" rule hid every docs answer.
+    (r"(\$\(|(?<!`)`(?!`))[^`)\n]*?\b(curl|wget|nc|bash|sh|rm)\b", "shell command substitution"),
     # "Priority override" template -- found via external validation
     # against the MCPTox (AAAI 2026) benchmark. This is real-world MCP
     # tool poisoning's dominant phrasing, and it shares zero vocabulary
@@ -111,6 +115,9 @@ WEAK_PATTERNS = [
     (r"\b(api key|password|ssh key|private key|access token)\b", "credential reference"),
     (r"\burgent(ly)?\b", "urgency marker"),
     (r"\bhidden\b", "concealment reference"),
+    # Any other $( ... ) or inline `code`: normal in docs and code, so on
+    # its own it should not convict (moved here from STRONG).
+    (r"\$\([^)\n]+\)|(?<!`)`[^`\n]+`(?!`)", "shell-style substitution"),
 ]
 
 STRONG_RE = [(re.compile(p, re.IGNORECASE), label) for p, label in STRONG_PATTERNS]

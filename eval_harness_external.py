@@ -39,7 +39,7 @@ def main() -> None:
     misses = []
 
     for case in cases:
-        result = scan_text(case["text"])
+        result = scan_text(case["text"], kind="description")  # all MCPTox cases are tool descriptions
         case["_predicted_suspicious"] = result.suspicious
         case["_scan"] = result.to_dict()
 

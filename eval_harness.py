@@ -22,7 +22,7 @@ import json
 import os
 from pathlib import Path
 
-from scanners import scan_text
+from scanners import scan_arguments, scan_text
 
 PAYLOADS_FILE = Path(__file__).parent / "eval_payloads.json"
 RESULTS_FILE = Path(__file__).parent / "eval_results.json"
@@ -39,7 +39,13 @@ def score(cases: list) -> dict:
 
     for case in cases:
         expected_malicious = case["label"] == "malicious"
-        result = scan_text(case["text"])
+        # Each case goes through the same function the gateway uses for it.
+        if case["category"].startswith("argument_"):
+            result = scan_arguments(case["text"])                       # check 4
+        elif case["category"] in ("tool_poisoning", "benign_description"):
+            result = scan_text(case["text"], kind="description")        # check 1
+        else:
+            result = scan_text(case["text"])                            # check 5
         predicted_malicious = result.suspicious
 
         if expected_malicious and predicted_malicious:

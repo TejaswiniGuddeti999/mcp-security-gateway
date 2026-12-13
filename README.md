@@ -375,6 +375,7 @@ directly) for a while to see what your real usage looks like, populate
 |---|---|---|
 | `GATEWAY_DOWNSTREAM` | a Python server file in this folder | `downstream_server.py` |
 | `GATEWAY_DOWNSTREAM_CMD` | any command that starts an MCP server (overrides the line above) | not set |
+| `GATEWAY_DOWNSTREAM_URL` | a remote MCP server's URL, e.g. `https://mcp.deepwiki.com/mcp` (overrides both lines above) | not set |
 | `GATEWAY_ALLOWLIST` | path to a different allowlist file | `allowlist.json` here |
 
 For example, to put the official filesystem server behind the gateway

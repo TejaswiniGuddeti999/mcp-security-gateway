@@ -69,7 +69,7 @@ from fastmcp.server import create_proxy
 from fastmcp.server.middleware import Middleware
 
 from policy import load_allowlist, check_tool_call
-from scanners import scan_text
+from scanners import scan_arguments, scan_text
 from storage import init_db, log_event
 
 try:
@@ -78,7 +78,11 @@ try:
 except ImportError:
     pass  # python-dotenv is optional; GROQ_API_KEY can also come from the real env
 
-# The downstream server this gateway is protecting. Two ways to choose it:
+# The downstream server this gateway is protecting. Three ways to choose it:
+#
+#   GATEWAY_DOWNSTREAM_URL = a remote MCP server's address, e.g.
+#       https://mcp.deepwiki.com/mcp
+#     Use this for hosted servers (nothing to install).
 #
 #   GATEWAY_DOWNSTREAM_CMD = any command that starts an MCP server, e.g.
 #       npx -y @modelcontextprotocol/server-filesystem D:\some\sandbox
@@ -88,11 +92,14 @@ except ImportError:
 #       downstream_server.py; or poisoned_server.py for the attack demo).
 #     It runs with sys.executable = the same Python running the gateway
 #     (the .venv one, which has fastmcp installed).
+DOWNSTREAM_URL = os.environ.get("GATEWAY_DOWNSTREAM_URL")
 DOWNSTREAM_CMD = os.environ.get("GATEWAY_DOWNSTREAM_CMD")
 DOWNSTREAM_SCRIPT = os.environ.get("GATEWAY_DOWNSTREAM", "downstream_server.py")
 
 
-def _downstream_transport() -> StdioTransport:
+def _downstream_transport() -> StdioTransport | str:
+    if DOWNSTREAM_URL:
+        return DOWNSTREAM_URL  # create_proxy connects to a URL over HTTP by itself
     if DOWNSTREAM_CMD:
         # Windows paths use backslashes, so only use POSIX splitting off Windows.
         parts = shlex.split(DOWNSTREAM_CMD, posix=(os.name != "nt"))
@@ -153,7 +160,7 @@ class SecurityMiddleware(Middleware):
         # --- CHECK 1: tool poisoning scan on every description ---
         safe_tools = []
         for tool in tools:
-            scan = scan_text(tool.description or "")
+            scan = scan_text(tool.description or "", kind="description")
             log_event(
                 {
                     "event": "list_tools_scan",
@@ -194,7 +201,7 @@ class SecurityMiddleware(Middleware):
             raise ToolError(_blocked_message(name, [reason]))
 
         # --- CHECK 4: scan the argument values ---
-        arg_scan = scan_text(json.dumps(arguments, default=str))
+        arg_scan = scan_arguments(json.dumps(arguments, default=str))  # secrets first, then scan_text
         log_event(
             {
                 "event": "call_tool_argument_scan",

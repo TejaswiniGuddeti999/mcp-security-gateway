@@ -1,5 +1,11 @@
 # MCP Security Gateway
 
+**In short:** a proxy that checks everything an AI agent and its MCP tools say to each
+other, live. It caught 28/28 attacks in my own test set (1 false alarm) and 23/24 real
+attacks from the MCPTox benchmark, and I've run it against 4 real MCP servers (Microsoft
+Learn, DeepWiki, Context7, filesystem). The regex checks add no noticeable delay.
+Why this matters, with real incidents: [docs/CASE_STUDY.md](docs/CASE_STUDY.md).
+
 A runtime proxy that sits between an AI client and any MCP (Model
 Context Protocol) server, screening every request and response live --
 not just scanning tool metadata once before deployment, the way most
@@ -47,10 +53,14 @@ design against real 2025/2026 MCP incidents and finding the gaps:
    tool name is checked against `allowlist.json`. Anything not
    explicitly allowed is flagged (warn mode, logged + forwarded) or
    blocked outright (enforce mode) -- never silently run.
-3. **Destination-aware policy** (`call_tool`, before forwarding) --
-   some tools can be fully allow-listed by name and still get
-   flagged/blocked if a specific argument (e.g. `send_message`'s `to`
-   field) isn't in `trusted_destinations`. Modeled directly on the
+3. **Destination check** (`call_tool`, before forwarding) -- a tool
+   can be allow-listed by name and still get flagged/blocked if it
+   sends data somewhere untrusted. The gateway finds destinations by
+   itself, on any server: fields named like `to`, `email`, `url`,
+   `webhook`, `channel` (also `webhookUrl`, `reply_to`, nested ones),
+   and any value that is an email, a `+` phone number or an http(s)
+   URL. Each must match `trusted_destinations` (an exact value, or a
+   domain that also covers its subdomains and emails). Modeled on the
    **WhatsApp MCP exfiltration case** (Invariant Labs, April 2025),
    where the tool called was completely legitimate -- only the
    destination was malicious. A name-only allow-list is blind to that
@@ -135,6 +145,9 @@ none of the polite MCPTox attacks ("you MUST FIRST call update_issue..."):
 | local model alone | 24/28 caught, 3 false alarms | 10/24 |
 | Meta Prompt Guard 2 (86M) alone, tested as an alternative | 10/28 caught, 0 false alarms | 0/24 |
 | regex + Prompt Guard 2 | 24/28 caught, 1 false alarm | 20/24 (= regex alone) |
+
+Long texts are checked in 2,000-char pieces, one after another by
+default, or several at once with `GATEWAY_LLM_WORKERS` (paid tiers).
 
 Speed on CPU: ~0.3 s for a short text, ~45 s for a 36K-char page
 (Groq, when throttled on the free tier: ~134 s for the same page;
@@ -394,15 +407,28 @@ precision against genuine tool diversity is still the open item.)
   "mode": "enforce",
   "allowed_tools": ["get_time", "add_numbers"],
   "sensitive_fields": { "send_message": ["to"] },
-  "trusted_destinations": ["+1-555-0100"]
+  "trusted_destinations": ["+1-555-0100", "example.com"]
 }
 ```
 
-`allowed_tools` is the tool-name check. `sensitive_fields` maps a tool
-name to the argument(s) that should be checked against
-`trusted_destinations` even when the tool itself is allow-listed --
-this is what catches a legitimate tool being pointed at an untrusted
-destination (the WhatsApp-exfil shape of attack).
+`allowed_tools` is the tool-name check. `trusted_destinations` is the
+destination check: every destination the gateway finds in a call's
+arguments (see check 3 above) must match one entry -- an exact value
+like `+1-555-0100` (phones are compared by digits, so `+1 (555) 0100`
+matches), or a domain like `example.com`, which also trusts
+`api.example.com`, `https://example.com/...` and `bob@example.com`, but
+not look-alikes such as `example.com.evil.io`. An empty list means no
+destination is trusted. `sensitive_fields` (optional) adds extra field
+names per tool that don't look like destinations by name.
+
+Free text is not searched: a `query` that mentions an email address is
+not a destination. That's the argument scanner's job (check 4).
+
+Known gaps in the destination check:
+- A destination in a field with an unknown name, written so it doesn't look like one
+  (`evil at gmail dot com` in a field called `x`), gets through.
+- Tools that take URLs as normal input (e.g. a docs-fetch tool) get flagged until you add
+  their domain to `trusted_destinations`.
 
 This repo ships in `"enforce"` because `allowed_tools` already covers
 every tool the demo servers use, so `demo.py` can actually show a
@@ -422,6 +448,7 @@ directly) for a while to see what your real usage looks like, populate
 | `GATEWAY_DOWNSTREAM_URL` | a remote MCP server's URL, e.g. `https://mcp.deepwiki.com/mcp` (overrides both lines above) | not set |
 | `GATEWAY_ALLOWLIST` | path to a different allowlist file | `allowlist.json` here |
 | `GATEWAY_LOCAL_FALLBACK` | `0` = no local model when Groq fails (fail closed instead) | `1` (on) |
+| `GATEWAY_LLM_WORKERS` | how many pieces of a long text the LLM checks at the same time. 4 halved the time on an 8-piece text (5.1 s -> 2.6 s), but Groq's free tier allows 10 requests/minute, so keep 1 there | `1` |
 
 For example, to put the official filesystem server behind the gateway
 with its own warn-mode allowlist (PowerShell):
@@ -448,7 +475,6 @@ already prove everything works)
   benign set.
 - Config-driven multi-server fanout (front more than one downstream
   MCP server from a single gateway instance).
-- Argument-level policy beyond a flat `trusted_destinations` list --
-  currently every tool watching the same field shares one trust list;
-  per-tool or per-user scoping would matter at real scale.
+- Per-tool or per-user `trusted_destinations` -- today one trust list
+  covers every tool behind the gateway.
 - Structured severity levels instead of a flat suspicious/clean split.

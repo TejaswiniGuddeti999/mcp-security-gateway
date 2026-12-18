@@ -11,11 +11,12 @@
     "send_message",
     "check_account_status"
   ],
-  "_sensitive_fields_comment": "For these tools, check the named argument against trusted_destinations instead of just checking the tool name. Modeled on the WhatsApp MCP exfiltration case: the tool call itself was legitimate, only the destination wasn't.",
+  "_destinations_comment": "Check 3 finds destinations by itself: fields named to/email/url/webhook/... and any value that is an email, a +phone or an http(s) URL. Each must match trusted_destinations: an exact value, or a domain (which also trusts its subdomains, URLs on it and emails @ it). sensitive_fields can add extra field names per tool. Modeled on the WhatsApp MCP case: the tool was legitimate, only the destination wasn't.",
   "sensitive_fields": {
     "send_message": ["to"]
   },
   "trusted_destinations": [
-    "+1-555-0100"
+    "+1-555-0100",
+    "example.com"
   ]
 }

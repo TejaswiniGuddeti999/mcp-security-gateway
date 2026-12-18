@@ -8,7 +8,7 @@ harness will grow out of later -- send a request, capture what
 comes back, assert on it.
 
 Run:
-    python test_client.py
+    python demos/test_client.py
 """
 
 import sys
@@ -20,7 +20,7 @@ from fastmcp.client.transports import StdioTransport
 
 GATEWAY = StdioTransport(
     command=sys.executable,
-    args=[str(Path(__file__).parent / "gateway.py")],
+    args=[str(Path(__file__).parent.parent / "gateway.py")],
 )
 
 

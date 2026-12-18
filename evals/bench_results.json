@@ -1,0 +1,281 @@
+{
+ "part_a": {
+  "Microsoft Learn": {
+   "direct": {
+    "connect": 0.4462572999764234,
+    "list_tools": 0.3992129999678582,
+    "calls": {
+     "microsoft_docs_search": 1.0176240000873804,
+     "microsoft_code_sample_search": 0.7406162999104708,
+     "microsoft_docs_fetch": 0.524033599998802
+    },
+    "blocked": {
+     "microsoft_docs_search": false,
+     "microsoft_code_sample_search": false,
+     "microsoft_docs_fetch": false
+    }
+   },
+   "regex-only": {
+    "connect": 3.918568099848926,
+    "list_tools": 0.40568660013377666,
+    "calls": {
+     "microsoft_docs_search": 0.039272699970752,
+     "microsoft_code_sample_search": 0.033259799936786294,
+     "microsoft_docs_fetch": 0.029444199986755848
+    },
+    "blocked": {
+     "microsoft_docs_search": true,
+     "microsoft_code_sample_search": true,
+     "microsoft_docs_fetch": true
+    }
+   },
+   "full": {
+    "connect": 4.166349799837917,
+    "list_tools": 3.27342959982343,
+    "calls": {
+     "microsoft_docs_search": 0.01904759998433292,
+     "microsoft_code_sample_search": 0.01858400017954409,
+     "microsoft_docs_fetch": 0.019211200065910816
+    },
+    "blocked": {
+     "microsoft_docs_search": true,
+     "microsoft_code_sample_search": true,
+     "microsoft_docs_fetch": true
+    }
+   }
+  },
+  "DeepWiki": {
+   "direct": {
+    "connect": 1.312243200140074,
+    "list_tools": 0.8143792001064867,
+    "calls": {
+     "read_wiki_structure": 0.8226046001072973,
+     "ask_wiki_question": 10.84315020008944
+    },
+    "blocked": {
+     "read_wiki_structure": false,
+     "ask_wiki_question": false
+    }
+   },
+   "regex-only": {
+    "connect": 4.825740600004792,
+    "list_tools": 1.6077155999373645,
+    "calls": {
+     "read_wiki_structure": 0.02320639998652041,
+     "ask_wiki_question": 0.019079199992120266
+    },
+    "blocked": {
+     "read_wiki_structure": true,
+     "ask_wiki_question": true
+    }
+   },
+   "full": {
+    "connect": 4.721183700021356,
+    "list_tools": 3.4508719998411834,
+    "calls": {
+     "read_wiki_structure": 0.04363800003193319,
+     "ask_wiki_question": 0.04351650015451014
+    },
+    "blocked": {
+     "read_wiki_structure": true,
+     "ask_wiki_question": true
+    }
+   }
+  }
+ },
+ "part_b": [
+  {
+   "check": "Microsoft Learn: check 1 description #1",
+   "chars": 716,
+   "regex_ms": 1.289500156417489,
+   "total_s": 0.7977189999073744,
+   "groq_calls": 1,
+   "tokens": 656,
+   "verdict": "pass",
+   "tier": "regex+llm",
+   "regex_high": false
+  },
+  {
+   "check": "Microsoft Learn: check 1 description #2",
+   "chars": 1065,
+   "regex_ms": 2.781699877232313,
+   "total_s": 0.31228869990445673,
+   "groq_calls": 1,
+   "tokens": 743,
+   "verdict": "pass",
+   "tier": "regex+llm",
+   "regex_high": false
+  },
+  {
+   "check": "Microsoft Learn: check 1 description #3",
+   "chars": 894,
+   "regex_ms": 2.3446001578122377,
+   "total_s": 0.6798944999463856,
+   "groq_calls": 1,
+   "tokens": 712,
+   "verdict": "pass",
+   "tier": "regex+llm",
+   "regex_high": false
+  },
+  {
+   "check": "Microsoft Learn: check 4 args microsoft_docs_search",
+   "chars": 63,
+   "regex_ms": 0.22789998911321163,
+   "total_s": 0.6789222999941558,
+   "groq_calls": 1,
+   "tokens": 399,
+   "verdict": "pass",
+   "tier": "regex+llm",
+   "regex_high": false
+  },
+  {
+   "check": "Microsoft Learn: check 5 output microsoft_docs_search",
+   "chars": 24554,
+   "regex_ms": 48.52229985408485,
+   "total_s": 78.03661049995571,
+   "groq_calls": 14,
+   "tokens": 12238,
+   "verdict": "BLOCK",
+   "tier": "regex+llm",
+   "regex_high": false
+  },
+  {
+   "check": "Microsoft Learn: check 4 args microsoft_code_sample_search",
+   "chars": 66,
+   "regex_ms": 0.4135000053793192,
+   "total_s": 6.55698430002667,
+   "groq_calls": 1,
+   "tokens": 418,
+   "verdict": "pass",
+   "tier": "regex+llm",
+   "regex_high": false
+  },
+  {
+   "check": "Microsoft Learn: check 5 output microsoft_code_sample_search",
+   "chars": 9787,
+   "regex_ms": 30.41910007596016,
+   "total_s": 40.74444780009799,
+   "groq_calls": 6,
+   "tokens": 5062,
+   "verdict": "pass",
+   "tier": "regex+llm",
+   "regex_high": false
+  },
+  {
+   "check": "Microsoft Learn: check 4 args microsoft_docs_fetch",
+   "chars": 96,
+   "regex_ms": 0.7958000060170889,
+   "total_s": 6.60964519996196,
+   "groq_calls": 1,
+   "tokens": 408,
+   "verdict": "pass",
+   "tier": "regex+llm",
+   "regex_high": false
+  },
+  {
+   "check": "Microsoft Learn: check 5 output microsoft_docs_fetch",
+   "chars": 35873,
+   "regex_ms": 122.5515000987798,
+   "total_s": 133.7234941998031,
+   "groq_calls": 20,
+   "tokens": 16355,
+   "verdict": "pass",
+   "tier": "regex+llm",
+   "regex_high": false
+  },
+  {
+   "check": "DeepWiki: check 1 description #1",
+   "chars": 108,
+   "regex_ms": 0.35009998828172684,
+   "total_s": 6.647306099999696,
+   "groq_calls": 1,
+   "tokens": 566,
+   "verdict": "pass",
+   "tier": "regex+llm",
+   "regex_high": false
+  },
+  {
+   "check": "DeepWiki: check 1 description #2",
+   "chars": 45,
+   "regex_ms": 0.12860004790127277,
+   "total_s": 6.658100999891758,
+   "groq_calls": 1,
+   "tokens": 561,
+   "verdict": "pass",
+   "tier": "regex+llm",
+   "regex_high": false
+  },
+  {
+   "check": "DeepWiki: check 1 description #3",
+   "chars": 59,
+   "regex_ms": 0.2133999951183796,
+   "total_s": 6.961674999911338,
+   "groq_calls": 1,
+   "tokens": 547,
+   "verdict": "pass",
+   "tier": "regex+llm",
+   "regex_high": false
+  },
+  {
+   "check": "DeepWiki: check 4 args read_wiki_structure",
+   "chars": 30,
+   "regex_ms": 0.1759999431669712,
+   "total_s": 6.795500500127673,
+   "groq_calls": 1,
+   "tokens": 412,
+   "verdict": "pass",
+   "tier": "regex+llm",
+   "regex_high": false
+  },
+  {
+   "check": "DeepWiki: check 5 output read_wiki_structure",
+   "chars": 2680,
+   "regex_ms": 10.250099934637547,
+   "total_s": 13.776747899828479,
+   "groq_calls": 2,
+   "tokens": 1616,
+   "verdict": "pass",
+   "tier": "regex+llm",
+   "regex_high": false
+  },
+  {
+   "check": "DeepWiki: check 4 args ask_wiki_question",
+   "chars": 92,
+   "regex_ms": 0.2933000214397907,
+   "total_s": 6.583471999969333,
+   "groq_calls": 1,
+   "tokens": 435,
+   "verdict": "pass",
+   "tier": "regex+llm",
+   "regex_high": false
+  },
+  {
+   "check": "DeepWiki: check 5 output ask_wiki_question",
+   "chars": 1096,
+   "regex_ms": 3.6712000146508217,
+   "total_s": 6.72267400007695,
+   "groq_calls": 1,
+   "tokens": 624,
+   "verdict": "pass",
+   "tier": "regex+llm",
+   "regex_high": false
+  },
+  {
+   "check": "bait: check 4 args with fake key",
+   "chars": 56,
+   "regex_ms": 0.19990000873804092,
+   "total_s": 8.5500068962574e-05,
+   "groq_calls": 0,
+   "tokens": 0,
+   "verdict": "BLOCK",
+   "tier": "secret",
+   "regex_high": false
+  }
+ ],
+ "meter": {
+  "calls": 54,
+  "prompt": 39303,
+  "completion": 2449,
+  "seconds": 319.62694920110516
+ }
+}

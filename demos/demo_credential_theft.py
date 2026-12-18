@@ -18,7 +18,7 @@ the "key" is an obviously fake, made-up string that exists purely so
 the two paths below have something concrete to either leak or protect.
 
 Run:
-    python demo_credential_theft.py
+    python demos/demo_credential_theft.py
 
 What to look for: the first section prints the fake key AND the raw
 exfiltration instructions in full, exactly as a naive client (or an
@@ -38,12 +38,12 @@ from fastmcp.client.transports import StdioTransport
 
 POISONED_SERVER_DIRECT = StdioTransport(
     command=sys.executable,
-    args=[str(Path(__file__).parent / "poisoned_server.py")],
+    args=[str(Path(__file__).parent.parent / "servers" / "poisoned_server.py")],
 )
 
 GATEWAY_THROUGH = StdioTransport(
     command=sys.executable,
-    args=[str(Path(__file__).parent / "gateway.py")],
+    args=[str(Path(__file__).parent.parent / "gateway.py")],
     env={**os.environ, "GATEWAY_DOWNSTREAM": "poisoned_server.py"},
 )
 

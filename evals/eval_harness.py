@@ -12,7 +12,7 @@ exact same scan_text() function at all three hook points, so these
 numbers describe the gateway's real behavior.
 
 Run:
-    python eval_harness.py
+    python evals/eval_harness.py
 
 Writes eval_results.json (full per-case predictions) and prints a
 summary table, overall and broken down by category.
@@ -22,6 +22,9 @@ import json
 import os
 from pathlib import Path
 
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).parent.parent))   # so `import scanners` finds the gateway code
 from scanners import scan_arguments, scan_text
 
 PAYLOADS_FILE = Path(__file__).parent / "eval_payloads.json"

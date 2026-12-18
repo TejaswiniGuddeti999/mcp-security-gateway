@@ -12,7 +12,7 @@ front of. You don't control or trust this code; you only control the
 gateway.
 
 Run it directly to sanity check it in isolation:
-    python downstream_server.py
+    python servers/downstream_server.py
 (it will just sit waiting for stdio input -- that's expected, stdio
 servers are meant to be launched by a client/gateway, not run
 standalone in a terminal)

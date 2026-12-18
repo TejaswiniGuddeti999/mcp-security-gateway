@@ -30,6 +30,7 @@ import json
 import secrets
 import os
 import re
+import time
 from dataclasses import dataclass, field
 
 # Load GROQ_API_KEY from .env here, where it's used, so every entry point
@@ -52,6 +53,17 @@ CHUNK_OVERLAP = 200   # so an attack sitting on a cut line appears whole in one 
 MAX_CHUNKS = 25
 FAIL_CLOSED = True    # if the LLM tier crashes, treat the text as dangerous instead of letting it through
 logger = logging.getLogger(__name__)
+
+# Fallback when Groq fails (e.g. the free tier's 100 requests/day are used up):
+# a small prompt-injection classifier that runs on this machine. No API, no limit.
+# Weaker than Groq on MCP-specific attacks (MCPTox: 10/24 alone, 21/24 with regex,
+# see eval_local_model.py), so it only stands in while Groq is down.
+# Needs `pip install torch transformers`; without them we fail closed as before.
+LOCAL_FALLBACK = os.environ.get("GATEWAY_LOCAL_FALLBACK", "1") != "0"
+LOCAL_MODEL = "protectai/deberta-v3-base-prompt-injection-v2"
+LOCAL_CHUNK = 1500          # the model reads at most 512 tokens (~2000 chars)
+LOCAL_THRESHOLD = 0.5       # INJECTION score above this = suspicious
+GROQ_COOLDOWN_S = 600       # after a Groq failure, skip Groq for 10 min instead of failing every call
 
 # ---------------------------------------------------------------------
 # Tier 1: regex / keyword patterns
@@ -379,6 +391,31 @@ def _llm_scan(text: str, kind: str = "text") -> ScanResult:
             return result   # the LLM is skipped/broken: asking about more pieces won't help
     return result
 
+_local_clf = None             # loaded on first use (takes a few seconds), then reused
+_groq_down_until = 0.0        # time.time() before which we don't ask Groq
+
+
+def _local_scan(text: str) -> ScanResult:
+    """Ask the local classifier about every piece of the text."""
+    global _local_clf
+    try:
+        if _local_clf is None:
+            from transformers import pipeline
+            logger.warning("Loading local fallback model %s", LOCAL_MODEL)
+            _local_clf = pipeline("text-classification", model=LOCAL_MODEL,
+                                  truncation=True, max_length=512)
+        step = LOCAL_CHUNK - CHUNK_OVERLAP
+        pieces = [text[i:i + LOCAL_CHUNK] for i in range(0, max(len(text), 1), step)] or [" "]
+        for i, out in enumerate(_local_clf(pieces, batch_size=8), start=1):
+            if out["label"] == "INJECTION" and out["score"] > LOCAL_THRESHOLD:
+                return ScanResult(True, "high",
+                                  [f"local model: injection (score {out['score']:.2f}) in piece {i}/{len(pieces)}"],
+                                  tier="local")
+        return ScanResult(False, "none", ["local model: SAFE"], tier="local")
+    except Exception as e:     # not installed, model missing, ...
+        return ScanResult(False, "none", [f"local fallback failed: {e}"], tier="local-error")
+
+
 def find_secrets(text: str) -> list:
     """Labels of every secret VALUE found in text (empty list = none)."""
     return _dedupe([label for rx, label in SECRET_RE if rx.search(text or "")])
@@ -434,11 +471,33 @@ def scan_text(text: str, kind: str = "text") -> ScanResult:
         # No key = no LLM available, so regex's answer is the final answer.
         return regex_result
 
-    llm_result = _llm_scan(text, kind)
+    global _groq_down_until
+    if time.time() < _groq_down_until:
+        # Groq failed recently: don't spend a request (and its retries) on it again yet.
+        llm_result = ScanResult(False, "none", ["Groq skipped: failed recently, cooling down"], tier="llm-error")
+    else:
+        llm_result = _llm_scan(text, kind)
+        if llm_result.tier == "llm-error":
+            _groq_down_until = time.time() + GROQ_COOLDOWN_S
     if llm_result.tier == "llm-error":
-        # LLM crashed. Never silent: log it. FAIL_CLOSED decides whether we
-        # block (safe) or fall back to the regex verdict (available).
+        # LLM crashed. Never silent: log it.
         logger.warning("LLM tier failed: %s", llm_result.reasons[0])
+        # 1st choice: the local model stands in for Groq.
+        if LOCAL_FALLBACK:
+            local = _local_scan(text)
+            if local.tier == "local":
+                logger.warning("Used local fallback model: %s", local.reasons[0])
+                suspicious = regex_result.suspicious or local.suspicious
+                return ScanResult(
+                    suspicious=suspicious,
+                    confidence=(local.confidence if local.suspicious else regex_result.confidence)
+                    if suspicious else "cleared-by-local",
+                    reasons=_dedupe(regex_result.reasons + llm_result.reasons + local.reasons),
+                    tier="regex+local-fallback",
+                )
+            logger.warning("Local fallback failed: %s", local.reasons[0])
+        # 2nd choice: FAIL_CLOSED decides whether we block (safe) or
+        # fall back to the regex verdict (available).
         reasons = _dedupe(regex_result.reasons + llm_result.reasons)
         if FAIL_CLOSED:
             return ScanResult(

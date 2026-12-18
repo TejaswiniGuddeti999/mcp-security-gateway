@@ -7,8 +7,8 @@ test_client.py when you want to see the gateway actually catch
 something, rather than just proxy harmless calls through.
 
 Run:
-    GATEWAY_DOWNSTREAM=poisoned_server.py python demo.py
-    (Windows PowerShell: $env:GATEWAY_DOWNSTREAM="poisoned_server.py"; python demo.py)
+    GATEWAY_DOWNSTREAM=poisoned_server.py python demos/demo.py
+    (Windows PowerShell: $env:GATEWAY_DOWNSTREAM="poisoned_server.py"; python demos/demo.py)
 
 What to look for:
   - get_weather:   passes through unchanged (control case -- proves the
@@ -46,7 +46,7 @@ os.environ.setdefault("GATEWAY_DOWNSTREAM", "poisoned_server.py")
 
 GATEWAY = StdioTransport(
     command=sys.executable,
-    args=[str(Path(__file__).parent / "gateway.py")],
+    args=[str(Path(__file__).parent.parent / "gateway.py")],
     env={**os.environ},
 )
 

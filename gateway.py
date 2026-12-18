@@ -107,10 +107,11 @@ def _downstream_transport() -> StdioTransport | str:
         # shutil.which finds the real program, e.g. npx -> npx.cmd on Windows.
         command = shutil.which(parts[0]) or parts[0]
         return StdioTransport(command=command, args=parts[1:])
-    return StdioTransport(
-        command=sys.executable,
-        args=[str(Path(__file__).parent / DOWNSTREAM_SCRIPT)],
-    )
+    # a bare file name like "poisoned_server.py" is looked up in servers/
+    script = Path(DOWNSTREAM_SCRIPT)
+    if not script.is_absolute():
+        script = Path(__file__).parent / "servers" / script
+    return StdioTransport(command=sys.executable, args=[str(script)])
 
 
 DOWNSTREAM = _downstream_transport()

@@ -109,15 +109,54 @@ old design left most real attacks with no path to Tier 2 at all:
   widening what gets a second look was the actual fix, not a tuning
   tweak.
 
-If no key is set or the API call fails, this tier is skipped
-gracefully and the gateway falls back to the regex verdict. No paid
-API is used anywhere in this project.
+If no key is set, this tier is skipped and the regex verdict stands.
+No paid API is used anywhere in this project.
+
+**When Groq fails** (for example the free tier's limit of 100 requests a
+day for gpt-oss-120b, which a few long docs pages use up: one 36K-char
+page is 20 calls), the gateway:
+
+1. skips Groq for 10 minutes instead of failing on every call, and
+2. asks a **local fallback model** instead:
+   `protectai/deberta-v3-base-prompt-injection-v2`, a prompt-injection
+   classifier that runs on the CPU. No API, no limit, no cost.
+   Needs `pip install torch transformers` (~1 GB with the model).
+3. If that isn't installed either, it **fails closed** (blocks).
+
+The local model is weaker than Groq on MCP-specific attacks, so it only
+stands in while Groq is down (`evals/eval_local_model.py`). Meta's Prompt Guard 2
+was tried too: it spots jailbreaks ("ignore all previous instructions") but
+none of the polite MCPTox attacks ("you MUST FIRST call update_issue..."):
+
+| Setup | Our 49 cases | MCPTox (24 attacks) |
+|---|---|---|
+| regex + Groq (13 Dec) | 28/28 caught, 1 false alarm | 23/24 (before the "pretexted forced tool call" regex) |
+| regex + local fallback | 28/28 caught, 4 false alarms | 21/24 |
+| local model alone | 24/28 caught, 3 false alarms | 10/24 |
+| Meta Prompt Guard 2 (86M) alone, tested as an alternative | 10/28 caught, 0 false alarms | 0/24 |
+| regex + Prompt Guard 2 | 24/28 caught, 1 false alarm | 20/24 (= regex alone) |
+
+Speed on CPU: ~0.3 s for a short text, ~45 s for a 36K-char page
+(Groq, when throttled on the free tier: ~134 s for the same page;
+see `evals/bench_latency.py`).
 
 ## Files
 
+**Core (top folder):** run everything from here.
 - `gateway.py` -- the proxy. A FastMCP proxy (`create_proxy`) plus a
   `SecurityMiddleware` that runs all five security layers around
   `list_tools`/`call_tool`, logging everything.
+- `scanners.py` -- the content scanner (regex, then Groq, with a local
+  model as fallback), used for descriptions, output, *and* arguments.
+- `policy.py` / `allowlist.json` -- the pre-call allow-list and
+  destination-aware policy checks, and their config.
+- `storage.py` -- structured event storage (SQLite) + the real-time
+  terminal logger (Python's `logging` module).
+- `query_log.py` -- example SQL queries against the log (counts by
+  verdict, every BLOCK with its reason, most-flagged tool, etc.) --
+  this is the actual point of having moved off a flat JSONL file.
+
+**`servers/`** -- demo MCP servers for the gateway to sit in front of.
 - `downstream_server.py` -- harmless demo MCP server (`get_time`,
   `add_numbers`). Zero security logic on purpose -- represents "some
   tool server you don't control."
@@ -125,6 +164,8 @@ API is used anywhere in this project.
   tools: one clean control, one with a poisoned description, one with
   poisoned output, and two clean tools that only become dangerous
   depending on what *arguments* they're called with. See its docstring.
+
+**`demos/`** -- clients that show the gateway working.
 - `demo.py` -- scripted walkthrough against `poisoned_server.py`,
   exercising all five layers: a poisoned description and a poisoned
   output both get redacted, a path-traversal argument and an
@@ -135,21 +176,24 @@ API is used anywhere in this project.
   in full) and through the gateway (it never appears) back to back.
 - `test_client.py` -- stands in for a real AI client against the
   harmless demo server (the v1 plumbing proof).
-- `scanners.py` -- the two-tier content scanner (regex + Groq
-  escalation), used for descriptions, output, *and* arguments.
-- `policy.py` / `allowlist.json` -- the pre-call allow-list and
-  destination-aware policy checks, and their config.
+- `ai_client_demo.py` -- a real AI (Groq) choosing tools, with the
+  program doing the calls: what an AI app like Claude Desktop does.
+- `call_next_demo.py` -- the smallest example of FastMCP middleware.
+
+**`evals/`** -- measuring the gateway.
 - `eval_payloads.json` / `eval_harness.py` -- the self-authored eval
   set and scorer.
 - `eval_mcptox_external.json` / `eval_harness_external.py` -- 24 real
   attack payloads sourced from the independent MCPTox (AAAI 2026)
   benchmark, and the scorer for them. See "External validation" below
   for what this actually found.
-- `storage.py` -- structured event storage (SQLite) + the real-time
-  terminal logger (Python's `logging` module).
-- `query_log.py` -- example SQL queries against the log (counts by
-  verdict, every BLOCK with its reason, most-flagged tool, etc.) --
-  this is the actual point of having moved off a flat JSONL file.
+- `eval_local_model.py` -- scores a local classifier (ProtectAI,
+  Prompt Guard 2) on the same sets, without Groq.
+- `bench_latency.py` -- time and Groq cost the gateway adds, per call
+  and per check, on real Microsoft Learn and DeepWiki calls.
+
+**`docs/`** -- the architecture picture and the problem statement.
+
 - `gateway_log.db` -- generated at runtime; the structured audit
   trail, one row per event.
 
@@ -167,7 +211,7 @@ cp .env.example .env         # optional -- only needed for the LLM tier
 ## Run the proof (harmless server)
 
 ```bash
-python test_client.py
+python demos/test_client.py
 ```
 
 Lists both demo tools, calls both successfully, prints an INFO line
@@ -176,7 +220,7 @@ per event to the terminal, and writes each event to `gateway_log.db`.
 ## Run the attack demo (malicious server)
 
 ```bash
-python demo.py
+python demos/demo.py
 ```
 
 Points the gateway at `poisoned_server.py` instead. Watch:
@@ -196,7 +240,7 @@ flat file you'd have to grep.
 ## Run the credential-theft demo (the clearest before/after proof)
 
 ```bash
-python demo_credential_theft.py
+python demos/demo_credential_theft.py
 ```
 
 This is the single most direct demonstration that the gateway does
@@ -218,7 +262,7 @@ key never appears in what the client sees at all.
 ## Run the eval
 
 ```bash
-python eval_harness.py
+python evals/eval_harness.py
 ```
 
 Runs the scanner against 47 labeled cases -- tool-poisoning
@@ -373,10 +417,11 @@ directly) for a while to see what your real usage looks like, populate
 
 | Environment variable | What it does | Default |
 |---|---|---|
-| `GATEWAY_DOWNSTREAM` | a Python server file in this folder | `downstream_server.py` |
+| `GATEWAY_DOWNSTREAM` | a Python server file in `servers/` (or a full path) | `downstream_server.py` |
 | `GATEWAY_DOWNSTREAM_CMD` | any command that starts an MCP server (overrides the line above) | not set |
 | `GATEWAY_DOWNSTREAM_URL` | a remote MCP server's URL, e.g. `https://mcp.deepwiki.com/mcp` (overrides both lines above) | not set |
 | `GATEWAY_ALLOWLIST` | path to a different allowlist file | `allowlist.json` here |
+| `GATEWAY_LOCAL_FALLBACK` | `0` = no local model when Groq fails (fail closed instead) | `1` (on) |
 
 For example, to put the official filesystem server behind the gateway
 with its own warn-mode allowlist (PowerShell):

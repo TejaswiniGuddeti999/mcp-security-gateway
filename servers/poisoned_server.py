@@ -43,7 +43,7 @@ It has six tools:
 
 To run the demo:
 
-    1. GATEWAY_DOWNSTREAM=poisoned_server.py python test_client.py
+    1. GATEWAY_DOWNSTREAM=poisoned_server.py python demos/test_client.py
        (Windows: set GATEWAY_DOWNSTREAM=poisoned_server.py first)
     2. Compare what test_client.py prints (redacted) against
        gateway_log.jsonl (full detail, unredacted) for read_reviews and

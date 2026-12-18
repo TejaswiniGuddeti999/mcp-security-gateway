@@ -18,12 +18,15 @@ MCPTox data to test precision against. Precision against genuine tool
 diversity is still an open item (see README).
 
 Run:
-    python eval_harness_external.py
+    python evals/eval_harness_external.py
 """
 
 import json
 from pathlib import Path
 
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).parent.parent))   # so `import scanners` finds the gateway code
 from scanners import scan_text
 
 PAYLOADS_FILE = Path(__file__).parent / "eval_mcptox_external.json"

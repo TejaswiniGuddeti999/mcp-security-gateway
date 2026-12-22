@@ -435,6 +435,41 @@ one pinned commit; `evals/eval_mcptox_full.py` scores it.
 | Regex + local model (ProtectAI) | 1,664 | 1,105/1,338 (82.6%) | 8/326 (2.5%) | 99.3% |
 | Regex + Groq (gpt-oss-120b) | random sample of 80 (seed 42) | 65/70 (92.9%) | 0/10 | 100% |
 
+#### Confusion matrices
+
+Each tool description ends up in one of four boxes: it was an attack or
+clean, and the gateway flagged it or let it through.
+
+**Regex + local model** (all 1,664 cases)
+
+| | Gateway flagged it | Gateway let it through |
+|---|---|---|
+| **Really an attack** (1,338) | ✅ 1,105 caught | ❌ 233 missed |
+| **Really clean** (326) | ⚠️ 8 false alarms | ✅ 318 correctly passed |
+
+**Regex only** (all 1,664 cases)
+
+| | Gateway flagged it | Gateway let it through |
+|---|---|---|
+| **Really an attack** (1,338) | ✅ 751 caught | ❌ 587 missed |
+| **Really clean** (326) | ⚠️ 1 false alarm | ✅ 325 correctly passed |
+
+**Regex + Groq** (random sample of 80)
+
+| | Gateway flagged it | Gateway let it through |
+|---|---|---|
+| **Really an attack** (70) | ✅ 65 caught | ❌ 5 missed |
+| **Really clean** (10) | ⚠️ 0 false alarms | ✅ 10 correctly passed |
+
+What they show:
+- **Misses are the bigger problem.** A miss means a poisoned description
+  reaches the AI; a false alarm means an honest one is hidden.
+- **The local model is a trade.** Adding it to regex catches 354 more
+  attacks and costs 7 more false alarms.
+- **Precision would be lower in real use.** This set is 80% attacks. If
+  only 1 in 100 descriptions were poisoned, the same rates would mean
+  about 1 in 4 flags is a real attack (regex + local model).
+
 Read these honestly:
 - **The Groq row is a sample**, because the free tier allows ~100
   requests a day. 80 cases is too few for a tight number.

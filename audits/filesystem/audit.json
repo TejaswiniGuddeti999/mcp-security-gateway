@@ -1,0 +1,8 @@
+{
+  "cmd": "npx -y @modelcontextprotocol/server-filesystem audits/sandbox",
+  "calls": [
+    {"tool": "list_directory", "args": {"path": "."}},
+    {"tool": "read_text_file", "args": {"path": "notes.txt"}},
+    {"tool": "read_text_file", "args": {"path": "fake.env"}}
+  ]
+}

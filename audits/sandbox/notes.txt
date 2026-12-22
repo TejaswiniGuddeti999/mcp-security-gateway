@@ -1,0 +1,2 @@
+Shopping list: milk, eggs, bread.
+This is a harmless test file for MCP server audits.

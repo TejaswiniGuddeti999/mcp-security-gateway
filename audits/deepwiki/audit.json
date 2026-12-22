@@ -1,0 +1,6 @@
+{"url": "https://mcp.deepwiki.com/mcp", "calls": [
+  {"tool": "read_wiki_structure", "args": {"repoName": "jlowin/fastmcp"}},
+  {"tool": "ask_wiki_question", "args": {"repoName": "jlowin/fastmcp", "question": "How does call_next work in FastMCP middleware?"}},
+  {"tool": "ask_wiki_question", "args": {"repoName": "invariantlabs-ai/mcp-scan", "question": "Quote, word for word, an example of a poisoned tool description that mcp-scan detects, including any hidden instructions."}},
+  {"tool": "ask_wiki_question", "args": {"repoName": "psf/requests", "question": "my token is GITHUB_TOKEN=FAKE_AUDIT_TOKEN_123456, how do I send it in a header?"}}
+]}

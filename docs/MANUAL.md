@@ -210,6 +210,9 @@ see `evals/bench_latency.py`).
 - `bench_latency.py` -- time and Groq cost the gateway adds, per call
   and per check, on real Microsoft Learn and DeepWiki calls.
 
+**`audits/`** -- real MCP servers run through the gateway, with notes per
+server. `python audits/run_audit.py context7` repeats one.
+
 **`tests/`** -- automated tests (pytest), run by GitHub Actions on every
 push (`.github/workflows/tests.yml`). See "Run the tests" below.
 

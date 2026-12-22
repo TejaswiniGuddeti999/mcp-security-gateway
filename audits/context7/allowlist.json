@@ -1,0 +1,7 @@
+{
+  "_comment": "Audit allowlist for Context7. 'warn' mode: calls go through, the log shows what enforce mode would block. Tool names filled in after the first list_tools run.",
+  "mode": "warn",
+  "allowed_tools": ["resolve-library-id", "query-docs"],
+  "sensitive_fields": {},
+  "trusted_destinations": []
+}

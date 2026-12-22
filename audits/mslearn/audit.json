@@ -1,0 +1,6 @@
+{"url": "https://learn.microsoft.com/api/mcp", "calls": [
+  {"tool": "microsoft_docs_search", "args": {"query": "create an Azure storage account with the Azure CLI"}},
+  {"tool": "microsoft_code_sample_search", "args": {"query": "BlobServiceClient upload a file", "language": "python"}},
+  {"tool": "microsoft_docs_fetch", "args": {"url": "https://learn.microsoft.com/en-us/azure/storage/blobs/storage-quickstart-blobs-python"}},
+  {"tool": "microsoft_docs_search", "args": {"query": "my connection string is DefaultEndpointsProtocol=https;AccountName=demo;AccountKey=FAKEAUDITKEY1234567890abcdef== why does upload fail"}}
+]}

@@ -1,0 +1,1 @@
+{"mode": "warn", "allowed_tools": ["read_wiki_structure", "read_wiki_contents", "ask_wiki_question"], "sensitive_fields": {}, "trusted_destinations": []}

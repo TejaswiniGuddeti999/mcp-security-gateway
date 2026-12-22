@@ -10,7 +10,7 @@ PART A  (end to end): the same real tool calls, 3 ways:
 PART B  (per check, in this process): run each check's scan on the same real
   texts, timing regex alone and the LLM tier, and counting Groq calls + tokens.
 
-Run (from D:\\Important\\mcp-security-gateway):
+Run (from the repo's top folder):
     .venv\\Scripts\\python.exe evals\\bench_latency.py
 Uses about 40-60K Groq tokens (free tier: 200K/day).
 """
@@ -33,7 +33,7 @@ REPEATS_DIRECT = 3          # direct calls are cheap: repeat them and take the m
 SERVERS = {
     "Microsoft Learn": {
         "url": "https://learn.microsoft.com/api/mcp",
-        "allowlist": r"D:\Important\mcp-audits\mslearn\allowlist.json",
+        "allowlist": str(ROOT / "audits/mslearn/allowlist.json"),
         "calls": [
             ("microsoft_docs_search", {"query": "create an Azure storage account with the Azure CLI"}),
             ("microsoft_code_sample_search", {"query": "BlobServiceClient upload a file", "language": "python"}),
@@ -42,7 +42,7 @@ SERVERS = {
     },
     "DeepWiki": {
         "url": "https://mcp.deepwiki.com/mcp",
-        "allowlist": r"D:\Important\mcp-audits\deepwiki\allowlist.json",
+        "allowlist": str(ROOT / "audits/deepwiki/allowlist.json"),
         "calls": [
             ("read_wiki_structure", {"repoName": "jlowin/fastmcp"}),
             ("ask_wiki_question", {"repoName": "jlowin/fastmcp", "question": "How does call_next work in FastMCP middleware?"}),

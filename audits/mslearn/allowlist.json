@@ -1,0 +1,1 @@
+{"mode": "warn", "allowed_tools": ["microsoft_docs_search", "microsoft_docs_fetch", "microsoft_code_sample_search"], "sensitive_fields": {}, "trusted_destinations": ["learn.microsoft.com"]}

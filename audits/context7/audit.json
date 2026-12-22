@@ -1,0 +1,10 @@
+{
+  "cmd": "npx -y @upstash/context7-mcp", 
+  "calls": [
+    {"tool": "resolve-library-id", "args": {"libraryName": "FastMCP", "query": "how to add middleware to a proxy server"}},
+    {"tool": "query-docs", "args": {"libraryId": "/prefecthq/fastmcp", "query": "how to add middleware to a proxy server"}},
+    {"tool": "resolve-library-id", "args": {"libraryName": "requests", "query": "my api key is API_KEY=FAKE_AUDIT_KEY_123456, how do I send it in a header"}}
+  ]
+}
+
+

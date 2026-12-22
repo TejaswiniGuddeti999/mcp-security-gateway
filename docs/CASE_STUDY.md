@@ -107,7 +107,7 @@ AI app (Claude Desktop, Cursor, ...)  ⇄  GATEWAY  ⇄  any MCP server (local o
 | Same set, regex only | 734 stopped (54.9%), 1 false alarm (0.3%) |
 | Same set, regex + Groq LLM, random sample of 80 | **65 of 70** stopped, 0 false alarms on 10 clean |
 | Meta **Prompt Guard 2** on 24 MCPTox attacks, for comparison | **0/24**. Off-the-shelf jailbreak detectors miss polite, official-sounding poisoning. |
-| Real audits through the gateway | **Context7, DeepWiki, Microsoft Learn, Filesystem**: fake API keys in arguments blocked before they left the machine; one design issue reported to Microsoft |
+| Real audits through the gateway | **Context7, DeepWiki, Microsoft Learn, Filesystem** ([notes](../audits/README.md)). At first the gateway let a fake API key through to Context7, and a fake Azure key through to Microsoft. I fixed both, and now they're blocked before they leave the machine. One design issue reported to Microsoft |
 | Details and confusion matrices | [Evaluation](EVALUATION.md) |
 | Time added, regex only | ~0 s (within network noise) |
 | Time added, with the LLM | 6.7 s for a short answer; **78–134 s** for a 25–36K-character docs page |

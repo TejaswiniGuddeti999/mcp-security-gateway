@@ -16,7 +16,7 @@ Two setups, both with NO Groq:
                 regex "high" (or a secret / ../../ in arguments) blocks first,
                 everything else goes to the local model
 
-Run (from D:\\Important\\mcp-security-gateway):
+Run (from the repo's top folder):
     .venv\\Scripts\\python.exe evals\\eval_local_model.py
 """
 import json

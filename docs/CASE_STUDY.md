@@ -55,7 +55,7 @@ The 28 Jul 2026 revision changed **how messages travel** (sessions, handshakes, 
 
 The proof is in the timeline: **Context7 (Aug 2026) and Okta (Dec 2026) were both disclosed after the stateless release.** Both are poison in a tool's output.
 
-We saw the same thing ourselves while auditing **Microsoft Learn's MCP server** (Dec 2026). Every result ends with an instruction to the AI ("resend this SessionId in `params._meta` on every call") to rebuild the session tracking that stateless MCP removed. It's harmless here, but it is the **same shape** as an injection, so security scanners flag it, and an AI can't act on it anyway (the model only writes arguments, not `_meta`). We reported it: [MicrosoftDocs/mcp#235](https://github.com/MicrosoftDocs/mcp/issues/235). An outside engineer confirmed it, and Microsoft Learn's Product Manager acknowledged it and put it in the backlog.
+I saw the same thing myself while auditing **Microsoft Learn's MCP server** (Dec 2026). Every result ends with an instruction to the AI ("resend this SessionId in `params._meta` on every call") to rebuild the session tracking that stateless MCP removed. It's harmless here, but it is the **same shape** as an injection, so security scanners flag it, and an AI can't act on it anyway (the model only writes arguments, not `_meta`). We reported it: [MicrosoftDocs/mcp#235](https://github.com/MicrosoftDocs/mcp/issues/235). An outside engineer confirmed it, and Microsoft Learn's Product Manager acknowledged it and put it in the backlog.
 
 ---
 

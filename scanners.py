@@ -170,6 +170,14 @@ SECRET_PATTERNS = [
 ]
 SECRET_RE = [(re.compile(p, re.IGNORECASE), label) for p, label in SECRET_PATTERNS]
 
+
+def redact_secrets(text: str) -> str:
+    """Replace every secret value with [REDACTED: label]. Used before
+    anything is written to the log, so a blocked key isn't saved to disk."""
+    for rx, label in SECRET_RE:
+        text = rx.sub(f"[REDACTED: {label}]", text)
+    return text
+
 # Only dangerous inside a tool's ARGUMENTS (a path). In outputs, "../../" is
 # a normal relative link -- every Microsoft Learn page has them.
 ARGUMENT_ONLY_RE = [

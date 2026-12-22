@@ -30,6 +30,8 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
+from scanners import redact_secrets
+
 DB_FILE = Path(__file__).parent / "gateway_log.db"
 
 # --- operational logger: what you watch scroll by in real time ---
@@ -79,7 +81,7 @@ def log_event(event: dict) -> None:
     in the terminal). This is a drop-in replacement for the old
     gateway.py log_event() -- same call shape, same callers, different
     backend."""
-    event = dict(event)  # don't mutate the caller's dict
+    event = _redact(event)  # a copy with secret values masked; the caller's dict is untouched
     event["ts"] = datetime.now(timezone.utc).isoformat()
 
     # policy_check events use a single "reason" string; scan events use
@@ -105,6 +107,18 @@ def log_event(event: dict) -> None:
         )
 
     _emit_log_line(event)
+
+
+def _redact(obj):
+    """Copy of obj with every string passed through redact_secrets,
+    however deep it sits (dicts inside lists inside dicts...)."""
+    if isinstance(obj, str):
+        return redact_secrets(obj)
+    if isinstance(obj, dict):
+        return {k: _redact(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_redact(v) for v in obj]
+    return obj
 
 
 def _emit_log_line(event: dict) -> None:

@@ -81,8 +81,12 @@ design against real 2025/2026 MCP incidents and finding the gaps:
    (`content` and `structured_content`), so editing only one copy
    would still leak the payload.
 
-Every verdict at every layer -- including the full, unredacted content
--- is written to `gateway_log.db` (SQLite), and a short human-readable
+Every verdict at every layer, with the content it was about, is written
+to `gateway_log.db` (SQLite). Secret values (API keys, tokens, Azure keys,
+`NAME=value` secrets -- the same patterns check 4 uses) are replaced with
+`[REDACTED: <kind>]` before saving, so a key the gateway blocked isn't
+then kept on disk. Secrets those patterns don't recognize are still
+saved as-is, so treat the database as sensitive. A short human-readable
 line prints to the terminal in real time via Python's `logging` module
 (WARNING for anything blocked/suspicious, INFO for routine passes, so
 the interesting events visually stand out as they happen). Redaction

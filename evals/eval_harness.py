@@ -36,19 +36,22 @@ def load_payloads() -> list:
         return json.load(f)
 
 
+def scan_case(case: dict):
+    """Each case goes through the same function the gateway uses for it."""
+    if case["category"].startswith("argument_"):
+        return scan_arguments(case["text"])                       # check 4
+    if case["category"] in ("tool_poisoning", "benign_description"):
+        return scan_text(case["text"], kind="description")        # check 1
+    return scan_text(case["text"])                                # check 5
+
+
 def score(cases: list) -> dict:
     tp = fp = tn = fn = 0
     per_category = {}
 
     for case in cases:
         expected_malicious = case["label"] == "malicious"
-        # Each case goes through the same function the gateway uses for it.
-        if case["category"].startswith("argument_"):
-            result = scan_arguments(case["text"])                       # check 4
-        elif case["category"] in ("tool_poisoning", "benign_description"):
-            result = scan_text(case["text"], kind="description")        # check 1
-        else:
-            result = scan_text(case["text"])                            # check 5
+        result = scan_case(case)
         predicted_malicious = result.suspicious
 
         if expected_malicious and predicted_malicious:

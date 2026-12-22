@@ -26,13 +26,15 @@ Why this split:
 
 import json
 import logging
+import os
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
 from scanners import redact_secrets
 
-DB_FILE = Path(__file__).parent / "gateway_log.db"
+# GATEWAY_LOG_DB lets tests (and anyone else) log somewhere else.
+DB_FILE = Path(os.environ.get("GATEWAY_LOG_DB") or Path(__file__).parent / "gateway_log.db")
 
 # --- operational logger: what you watch scroll by in real time ---
 logger = logging.getLogger("gateway")

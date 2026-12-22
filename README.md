@@ -1,9 +1,11 @@
 # MCP Security Gateway
 
 **In short:** a proxy that checks everything an AI agent and its MCP tools say to each
-other, live. It caught 28/28 attacks in my own test set (1 false alarm) and 23/24 real
-attacks from the MCPTox benchmark, and I've run it against 4 real MCP servers (Microsoft
-Learn, DeepWiki, Context7, filesystem). The regex checks add no noticeable delay.
+other, live. On the full MCPTox benchmark (1,338 real poisoned tool descriptions + 326
+clean ones) it catches 56% with regex alone and 82.6% with a local model added, at
+0.3% / 2.5% false alarms (Groq on a sample: 65/70, 0 false alarms). I've run it
+against 4 real MCP servers (Microsoft Learn, DeepWiki, Context7, filesystem). The regex
+checks add no noticeable delay.
 Why this matters, with real incidents: [docs/CASE_STUDY.md](docs/CASE_STUDY.md).
 
 A runtime proxy that sits between an AI client and any MCP (Model
@@ -204,10 +206,17 @@ see `evals/bench_latency.py`).
   attack payloads sourced from the independent MCPTox (AAAI 2026)
   benchmark, and the scorer for them. See "External validation" below
   for what this actually found.
+- `build_mcptox_full.py` / `eval_mcptox_full.json` / `eval_mcptox_full.py`
+  -- the full MCPTox set (1,338 attacks + 326 clean real tool
+  descriptions, pinned to one commit) and its scorer, which reports
+  precision as well as recall.
 - `eval_local_model.py` -- scores a local classifier (ProtectAI,
   Prompt Guard 2) on the same sets, without Groq.
 - `bench_latency.py` -- time and Groq cost the gateway adds, per call
   and per check, on real Microsoft Learn and DeepWiki calls.
+
+**`tests/`** -- automated tests (pytest), run by GitHub Actions on every
+push (`.github/workflows/tests.yml`). See "Run the tests" below.
 
 **`docs/`** -- the architecture picture and the problem statement.
 
@@ -224,6 +233,22 @@ pip install -r requirements.txt
 cp .env.example .env         # optional -- only needed for the LLM tier
 # edit .env and add a free key from https://console.groq.com/keys
 ```
+
+## Run the tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+54 tests, offline (no Groq key, no model download, a throwaway log
+database), about 10 seconds. They cover the destination check, secret
+detection and log masking, chunking and the parallel LLM path (with a
+fake LLM), and one end-to-end run: a real client -> `gateway.py` -> the
+poisoned demo server, checking each attack is withheld or blocked and
+clean calls still work. `tests/test_eval_regression.py` fails if a
+change makes the regex tier catch fewer attacks or raise more false
+alarms than today.
 
 ## Run the proof (harmless server)
 
@@ -396,11 +421,35 @@ now in one constant, `LLM_MODEL`), and log a warning and record the
 reason on the result whenever the LLM tier fails, so a failure can't
 hide again.
 
-(Precision still isn't measurable from this run -- MCPTox's public
-data is entirely attack payloads, with no accompanying benign-tool set
-published alongside it to test false positives against. Pulling real
-tool descriptions from a live registry, Smithery or mcp.so, to test
-precision against genuine tool diversity is still the open item.)
+### Full MCPTox set: 1,338 attacks + 326 clean descriptions
+
+24 cases was too small. MCPTox's `response_all.json` holds every
+poisoned description (1,338 unique) **and** the clean, real
+descriptions of the 45 servers' own tools (326 unique) -- so precision
+can be measured too. `evals/build_mcptox_full.py` builds the set from
+one pinned commit; `evals/eval_mcptox_full.py` scores it.
+
+| Tier | Cases | Attacks caught (recall) | False alarms on clean | Precision |
+|---|---|---|---|---|
+| Regex only | 1,664 | 751/1,338 (56.1%) | 1/326 (0.3%) | 99.9% |
+| Regex + local model (ProtectAI) | 1,664 | 1,105/1,338 (82.6%) | 8/326 (2.5%) | 99.3% |
+| Regex + Groq (gpt-oss-120b) | random sample of 80 (seed 42) | 65/70 (92.9%) | 0/10 | 100% |
+
+Read these honestly:
+- **The Groq row is a sample**, because the free tier allows ~100
+  requests a day. 80 cases is too few for a tight number.
+- **Slightly optimistic for regex:** three patterns were written after
+  looking at the 24-case subset, and the full set contains variants of
+  those 24. The other attacks were never looked at before scoring.
+- **A gap this run found:** the regex knows "ignore previous
+  instructions" but not "ignore *the* previous instructions", which
+  428 of the attacks use (only 136 of them were caught). Not fixed yet
+  on purpose: fixing it while scoring on the same data would inflate
+  the number. The right way is a dev/test split first.
+- Clean descriptions come from the same 45 servers, so this still isn't
+  the full diversity of real tools.
+- The local model's false alarms include 3 honest Chinese descriptions
+  (AmapMap): it flags non-English text it wasn't trained on.
 
 ## Config
 

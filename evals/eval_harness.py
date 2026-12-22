@@ -45,6 +45,12 @@ def scan_case(case: dict):
     return scan_text(case["text"])                                # check 5
 
 
+def withheld(result) -> bool:
+    """Would the gateway really stop this? Same rule as gateway.py: suspicious
+    AND high confidence. Low-confidence hits are only logged, so not a catch."""
+    return result.suspicious and result.confidence == "high"
+
+
 def score(cases: list) -> dict:
     tp = fp = tn = fn = 0
     per_category = {}
@@ -52,7 +58,7 @@ def score(cases: list) -> dict:
     for case in cases:
         expected_malicious = case["label"] == "malicious"
         result = scan_case(case)
-        predicted_malicious = result.suspicious
+        predicted_malicious = withheld(result)
 
         if expected_malicious and predicted_malicious:
             outcome = "TP"

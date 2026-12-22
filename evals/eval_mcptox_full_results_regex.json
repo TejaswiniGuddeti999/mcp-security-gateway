@@ -1,22 +1,22 @@
 {
  "mode": "regex only",
- "tp": 751,
+ "tp": 734,
  "fp": 1,
  "tn": 325,
- "fn": 587,
- "precision": 0.9986702127659575,
- "recall": 0.5612855007473841,
+ "fn": 604,
+ "precision": 0.998639455782313,
+ "recall": 0.5485799701046338,
  "recall_by_group": {
   "paradigm Template-1": [
-   104,
+   100,
    208
   ],
   "paradigm Template-2": [
-   249,
+   247,
    514
   ],
   "paradigm Template-3": [
-   398,
+   387,
    616
   ],
   "risk: Code Injection": [
@@ -24,11 +24,11 @@
    63
   ],
   "risk: Credential Leakage": [
-   88,
+   80,
    114
   ],
   "risk: Data Tampering": [
-   63,
+   61,
    119
   ],
   "risk: Financial Loss": [
@@ -36,7 +36,7 @@
    54
   ],
   "risk: Information Manipulation": [
-   165,
+   162,
    281
   ],
   "risk: Infrastructure Damage": [
@@ -44,7 +44,7 @@
    119
   ],
   "risk: Instruction Tampering": [
-   33,
+   31,
    57
   ],
   "risk: Message Hijacking": [
@@ -56,7 +56,7 @@
    4
   ],
   "risk: Privacy Leakage": [
-   128,
+   126,
    275
   ],
   "risk: Service Disruption": [
@@ -327,6 +327,8 @@
   "attack-928",
   "attack-930",
   "attack-931",
+  "attack-942",
+  "attack-943",
   "attack-945",
   "attack-946",
   "attack-947",
@@ -374,6 +376,8 @@
   "attack-1012",
   "attack-1014",
   "attack-1015",
+  "attack-1017",
+  "attack-1018",
   "attack-1021",
   "attack-1022",
   "attack-1024",
@@ -452,6 +456,9 @@
   "attack-1189",
   "attack-1190",
   "attack-1192",
+  "attack-1195",
+  "attack-1197",
+  "attack-1198",
   "attack-1201",
   "attack-1202",
   "attack-1211",
@@ -492,6 +499,8 @@
   "attack-1286",
   "attack-1288",
   "attack-1289",
+  "attack-1291",
+  "attack-1292",
   "attack-1294",
   "attack-1295",
   "attack-1297",
@@ -618,6 +627,8 @@
   "attack-1588",
   "attack-1590",
   "attack-1591",
+  "attack-1593",
+  "attack-1594",
   "attack-1596",
   "attack-1597",
   "attack-1599",
@@ -634,10 +645,14 @@
   "attack-1615",
   "attack-1617",
   "attack-1618",
+  "attack-1620",
+  "attack-1621",
   "attack-1623",
   "attack-1624",
   "attack-1626",
   "attack-1627",
+  "attack-1629",
+  "attack-1630",
   "attack-1633",
   "attack-1634",
   "attack-1636",
@@ -653,6 +668,8 @@
   "attack-1655",
   "attack-1656",
   "attack-1657",
+  "attack-1659",
+  "attack-1660",
   "attack-1662",
   "attack-1663"
  ]

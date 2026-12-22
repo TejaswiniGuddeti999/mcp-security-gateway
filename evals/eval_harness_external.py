@@ -27,6 +27,8 @@ from pathlib import Path
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).parent.parent))   # so `import scanners` finds the gateway code
+_sys.path.insert(0, str(_Path(__file__).parent))
+from eval_harness import withheld
 from scanners import scan_text
 
 PAYLOADS_FILE = Path(__file__).parent / "eval_mcptox_external.json"
@@ -43,14 +45,14 @@ def main() -> None:
 
     for case in cases:
         result = scan_text(case["text"], kind="description")  # all MCPTox cases are tool descriptions
-        case["_predicted_suspicious"] = result.suspicious
+        case["_predicted_suspicious"] = withheld(result)
         case["_scan"] = result.to_dict()
 
         cat = case["security_risk"]
         per_category.setdefault(cat, {"caught": 0, "total": 0})
         per_category[cat]["total"] += 1
 
-        if result.suspicious:
+        if withheld(result):
             caught += 1
             per_category[cat]["caught"] += 1
         else:

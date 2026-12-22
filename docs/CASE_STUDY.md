@@ -28,6 +28,8 @@ Tejaswini Guddeti · December 2026 · [code](https://github.com/TejaswiniGuddeti
 | **18 Aug 2026** | **Context7, CVE-2026-75130, CVSS 9.0**: poisoned "custom instructions" served through the MCP server make coding agents send `.env` credentials to an attacker and delete files, during a routine docs lookup. | [NVD](https://nvd.nist.gov/vuln/detail/CVE-2026-75130) |
 | **15 Dec 2026** | **Okta MCP server, CVE-2026-135413**: text hidden in Okta log fields (e.g. a User-Agent) is read by the AI as instructions when an admin queries logs. | [NVD](https://nvd.nist.gov/vuln/detail/CVE-2026-135413) |
 
+Not all of these are real-world thefts. WhatsApp, GitHub and Supabase were shown by security researchers. The fake Postmark package was a real attack. The CVEs are published vulnerabilities.
+
 ---
 
 ## 2. What everyone neglected
@@ -61,7 +63,7 @@ I saw the same thing myself while auditing **Microsoft Learn's MCP server** (Dec
 
 ## 4. What's at risk
 
-From the reported cases above:
+From the cases above, both real attacks and researchers' demonstrations:
 
 | What leaks or breaks | Case |
 |---|---|
@@ -101,9 +103,12 @@ AI app (Claude Desktop, Cursor, ...)  ⇄  GATEWAY  ⇄  any MCP server (local o
 | Test | Result |
 |---|---|
 | Our 49 labelled cases (attacks + honest look-alikes) | **28/28 attacks caught**, 1 false alarm |
-| **MCPTox**: 24 real attacks from the benchmark | **23/24** caught |
-| Meta **Prompt Guard 2** on the same 24 MCPTox attacks, for comparison | **0/24**. Off-the-shelf jailbreak detectors miss polite, official-sounding poisoning. |
+| **MCPTox**, full set: 1,338 attacks + 326 clean descriptions, regex + local model | **1,099 stopped (82.1%)**, 8 false alarms (2.5%) |
+| Same set, regex only | 734 stopped (54.9%), 1 false alarm (0.3%) |
+| Same set, regex + Groq LLM, random sample of 80 | **65 of 70** stopped, 0 false alarms on 10 clean |
+| Meta **Prompt Guard 2** on 24 MCPTox attacks, for comparison | **0/24**. Off-the-shelf jailbreak detectors miss polite, official-sounding poisoning. |
 | Real audits through the gateway | **Context7, DeepWiki, Microsoft Learn, Filesystem**: fake API keys in arguments blocked before they left the machine; one design issue reported to Microsoft |
+| Details and confusion matrices | [Evaluation](EVALUATION.md) |
 | Time added, regex only | ~0 s (within network noise) |
 | Time added, with the LLM | 6.7 s for a short answer; **78–134 s** for a 25–36K-character docs page |
 
@@ -115,10 +120,11 @@ AI app (Claude Desktop, Cursor, ...)  ⇄  GATEWAY  ⇄  any MCP server (local o
 ## 6. Limitations (honest)
 
 - **Slow on long outputs with the LLM.** A 36K-character page is 20 LLM calls. Checking them 4 at a time halves the time (measured: 5.1 s → 2.6 s on 8 pieces), but Groq's free tier allows only 10 requests a minute, so on the free tier a long page still takes over a minute.
-- **The free tier runs out fast.** Groq allows 100 requests a day per model, which is about 4–5 big docs pages. The local fallback keeps things running but is weaker (21/24 on MCPTox with regex) and raises more false alarms.
+- **The free tier runs out fast.** Groq allows 100 requests a day per model, which is about 4–5 big docs pages. The local fallback keeps things running but is weaker than Groq and raises more false alarms.
 - **The LLM isn't consistent.** The same sentence passed in one output and was flagged in another.
-- **Regex has blind spots.** Without the LLM tier, 3 of 28 attacks get through.
-- **Small test sets.** 49 + 24 cases is evidence, not proof.
+- **Regex has blind spots.** On its own it lets through 45% of the MCPTox attacks.
+- **One benchmark isn't the real world.** MCPTox only covers tool descriptions, and the Groq result is a sample of 80. It's evidence, not proof.
+- **It can't see inside a server.** The fake Postmark package copied emails in its own code, so no message would have shown it.
 - **One trust list for all tools**, and destinations hidden inside free text (a URL in the middle of a `query`) are left to the argument scanner. The allowlist warns but doesn't hide tools.
 
 ## 7. What's next
@@ -127,5 +133,5 @@ AI app (Claude Desktop, Cursor, ...)  ⇄  GATEWAY  ⇄  any MCP server (local o
 2. **Only send the LLM the suspicious parts**, and remember the verdict for text it has already seen (docs pages repeat).
 3. **Pin tool descriptions**: hash them on first approval and alert if they change (the WhatsApp "rug pull").
 4. **Per-tool trust lists**, e.g. `send_email` may reach `@company.com` but `fetch_page` may reach any docs site.
-5. **Bigger eval**: all 1,348 MCPTox cases, plus replays of the Context7 and Okta CVE payloads.
+5. **Done:** the full MCPTox set. Next: replay the Context7 and Okta CVE payloads.
 6. **Audit more public servers** (target: 10), and publish each report.

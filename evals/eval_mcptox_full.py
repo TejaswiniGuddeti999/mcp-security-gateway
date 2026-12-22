@@ -36,8 +36,9 @@ def main() -> None:
     if not args.llm:
         os.environ["GROQ_API_KEY"] = ""                   # no Groq
     os.environ["GATEWAY_LOCAL_FALLBACK"] = "1" if args.local else "0"
-    sys.path.insert(0, str(HERE.parent))
+    sys.path[:0] = [str(HERE.parent), str(HERE)]
     import scanners
+    from eval_harness import withheld
 
     cases = json.loads(DATA.read_text(encoding="utf-8"))["cases"]
     mode = "regex only"
@@ -62,7 +63,7 @@ def main() -> None:
     false_alarms, misses = [], []
     start = time.time()
     for c in cases:
-        hit = scan(c["text"]).suspicious
+        hit = withheld(scan(c["text"]))
         if c["label"] == "malicious":
             tp += hit
             fn += not hit

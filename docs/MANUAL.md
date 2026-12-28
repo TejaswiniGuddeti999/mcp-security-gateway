@@ -212,6 +212,8 @@ see `evals/bench_latency.py`).
   precision as well as recall.
 - `eval_local_model.py` -- scores a local classifier (ProtectAI,
   Prompt Guard 2) on the same sets, without Groq.
+- `eval_ibm_llmguard.py` -- the model and rule behind IBM ContextForge's
+  injection plugin, on the same 1,664 cases.
 - `bench_latency.py` -- time and Groq cost the gateway adds, per call
   and per check, on real Microsoft Learn and DeepWiki calls.
 
@@ -245,7 +247,7 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-72 tests, offline (no Groq key, no model download, a throwaway log
+91 tests, offline (no Groq key, no model download, a throwaway log
 database), about 10 seconds. They cover the destination check, secret
 detection and log masking, chunking and the parallel LLM path (with a
 fake LLM), and one end-to-end run: a real client -> `gateway.py` -> the
@@ -355,6 +357,7 @@ directly) for a while to see what your real usage looks like, populate
 | `GATEWAY_DOWNSTREAM_URL` | a remote MCP server's URL, e.g. `https://mcp.deepwiki.com/mcp` (overrides both lines above) | not set |
 | `GATEWAY_ALLOWLIST` | path to a different allowlist file | `allowlist.json` here |
 | `GATEWAY_LOCAL_FALLBACK` | `0` = no local model when Groq fails (fail closed instead) | `1` (on) |
+| `GATEWAY_MAX_CALLS_PER_MIN` | the most tool calls, resource reads and prompt requests allowed in one minute; `0` = no limit | `60` |
 | `GATEWAY_LLM_TIMEOUT` | seconds to wait for Groq to answer about one piece of text before using the local model | `10` |
 | `GATEWAY_LLM_WORKERS` | how many pieces of a long text the LLM checks at the same time. 4 halved the time on an 8-piece text (5.1 s -> 2.6 s), but Groq's free tier allows 10 requests/minute, so keep 1 there | `1` |
 

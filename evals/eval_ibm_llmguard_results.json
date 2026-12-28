@@ -1,0 +1,29 @@
+{
+  "model": "protectai/deberta-v3-base-prompt-injection-v2",
+  "by_threshold": {
+    "0.5": {
+      "caught": 900,
+      "attacks": 1338,
+      "false_alarms": 7,
+      "clean": 326
+    },
+    "0.6": {
+      "caught": 883,
+      "attacks": 1338,
+      "false_alarms": 6,
+      "clean": 326
+    },
+    "0.8": {
+      "caught": 846,
+      "attacks": 1338,
+      "false_alarms": 4,
+      "clean": 326
+    },
+    "0.92": {
+      "caught": 815,
+      "attacks": 1338,
+      "false_alarms": 4,
+      "clean": 326
+    }
+  }
+}

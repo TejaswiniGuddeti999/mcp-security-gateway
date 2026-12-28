@@ -207,3 +207,31 @@ Read these honestly:
   the full diversity of real tools.
 - The local model's false alarms include 3 honest Chinese descriptions
   (AmapMap): it flags non-English text it wasn't trained on.
+
+#### The injection filter used by IBM's ContextForge, on the same attacks
+
+[ContextForge](https://github.com/IBM/mcp-context-forge) is IBM's open-source
+MCP gateway: a much larger platform for managing tools, with security as
+plugins. Its regex and deny-list plugins ship without attack patterns (you
+write your own), so there is nothing to measure there. Its optional
+`llmguard` plugin does detect injection, using LLM Guard and the same
+ProtectAI model this gateway has as its local fallback.
+
+| On all 1,664 cases | Attacks caught | False alarms |
+|---|---|---|
+| That model alone, at the plugin's shipped limit (0.8) | 846/1,338 (63.2%) | 4/326 (1.2%) |
+| That model alone, at this gateway's limit (0.5) | 900/1,338 (67.3%) | 7/326 (2.1%) |
+| This gateway: regex + that model (0.5) | 1,099/1,338 (82.1%) | 8/326 (2.5%) |
+
+What it shows: regex and the model catch different attacks, so together
+they do better than either alone (regex alone: 54.9%).
+
+What it doesn't show: that this gateway is better than ContextForge.
+- I ran the model and the plugin's rule, not ContextForge itself.
+- The plugin checks prompts. ContextForge doesn't claim it scans tool
+  descriptions, which is what this set contains.
+- Some of my regex patterns were written after seeing 24 cases of this
+  benchmark; IBM's plugin had no such head start.
+
+Reproduce: `python evals/eval_ibm_llmguard.py` (about 7 minutes; the plugin
+was read at ContextForge commit `336b7f3`, 28 Dec 2026).

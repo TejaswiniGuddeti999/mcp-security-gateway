@@ -35,6 +35,14 @@ runs five security checks on the way through:
      High-confidence hits get the output redacted before it's
      returned to the client.
 
+MCP servers can also offer resources (files and data) and prompts
+(ready-made instructions). They get checks 1, 4 and 5: descriptions,
+what the AI sends, and what comes back. Checks 2 and 3 (the allow-list
+and trusted destinations) are for tools only.
+
+Checks run in background threads, so a slow one holds up only its own
+call, and calls are limited per minute (GATEWAY_MAX_CALLS_PER_MIN).
+
 Every decision is written to gateway_log.db (SQLite -- see storage.py
 and query_log.py), including the raw, unredacted content, so an
 operator can audit what the gateway saw even though the client never
@@ -56,14 +64,18 @@ Run it with the MCP Inspector to test interactively:
     npx @modelcontextprotocol/inspector python gateway.py
 """
 
+import asyncio
 import os
 import shlex
 import shutil
 import sys
+import time
+from collections import deque
 from pathlib import Path
+from urllib.parse import unquote
 
 from fastmcp.client.transports import StdioTransport
-from fastmcp.exceptions import ToolError
+from fastmcp.exceptions import PromptError, ResourceError, ToolError
 from fastmcp.server import create_proxy
 from fastmcp.server.middleware import Middleware
 
@@ -96,6 +108,11 @@ DOWNSTREAM_CMD = os.environ.get("GATEWAY_DOWNSTREAM_CMD")
 DOWNSTREAM_SCRIPT = os.environ.get("GATEWAY_DOWNSTREAM", "downstream_server.py")
 
 
+# A runaway agent (or a poisoned one stuck in a loop) can't make more calls
+# than this per minute. 0 = no limit.
+MAX_CALLS_PER_MIN = int(os.environ.get("GATEWAY_MAX_CALLS_PER_MIN", "60"))
+
+
 def _downstream_transport() -> StdioTransport | str:
     if DOWNSTREAM_URL:
         return DOWNSTREAM_URL  # create_proxy connects to a URL over HTTP by itself
@@ -117,13 +134,17 @@ DOWNSTREAM = _downstream_transport()
 
 
 def _extract_text(content_items) -> str:
-    """Pull plain text out of a list of MCP content blocks (TextContent
-    has a .text attribute; other content types are stringified) so the
-    scanner has something to scan."""
+    """The text inside a list of MCP content blocks. Links and attached files
+    are read too. Pictures and audio can't be read, only their raw data."""
     parts = []
     for item in content_items or []:
-        text = getattr(item, "text", None)
-        parts.append(text if text is not None else str(item))
+        if getattr(item, "text", None) is not None:
+            parts.append(item.text)
+            parts += _collect_strings(getattr(item, "meta", None))
+        elif getattr(item, "type", "") in ("resource", "resource_link"):
+            parts += _collect_strings(item.model_dump(mode="json"))
+        else:
+            parts.append(str(item))
     return "\n".join(parts)
 
 
@@ -139,14 +160,36 @@ def _collect_strings(data) -> list:
     return []   # numbers, True/False, None: nothing to scan
 
 
+def _schema_descriptions(schema) -> list:
+    """Every description inside a tool's argument list, however deeply nested."""
+    if isinstance(schema, dict):
+        own = [schema["description"]] if isinstance(schema.get("description"), str) else []
+        return own + [d for value in schema.values() for d in _schema_descriptions(value)]
+    if isinstance(schema, list):
+        return [d for item in schema for d in _schema_descriptions(item)]
+    return []
+
+
+def _without_descriptions(schema):
+    """The same argument list with every description taken out."""
+    if isinstance(schema, dict):
+        return {k: _without_descriptions(v) for k, v in schema.items()
+                if not (k == "description" and isinstance(v, str))}
+    if isinstance(schema, list):
+        return [_without_descriptions(item) for item in schema]
+    return schema
+
+
 def _output_to_scan(result) -> str:
-    """Everything the tool sent back: its text, plus its structured data when
-    that says something the text doesn't (usually it's just a copy)."""
+    """Everything the tool sent back: its text, plus its structured data and
+    _meta when they say something the text doesn't (usually they don't)."""
     text = _extract_text(result.content)
-    extra = _collect_strings(result.structured_content)
-    if all(s in text or s == "result" for s in extra):   # FastMCP wraps plain text as {"result": text}
-        return text
-    return "\n".join([text, *extra])
+    parts = [text]
+    for data in (result.structured_content, result.meta):
+        extra = _collect_strings(data)
+        if not all(s in text or s == "result" for s in extra):   # FastMCP wraps plain text as {"result": text}
+            parts += extra
+    return "\n".join(parts)
 
 
 def _redacted_description(reasons: list) -> str:
@@ -170,34 +213,77 @@ def _blocked_message(tool_name: str, reasons: list) -> str:
     )
 
 
+async def _scan(scanner, *args, **kwargs):
+    """Run a check in a background thread. A slow check (waiting for the LLM)
+    then holds up only its own call, not every other one."""
+    return await asyncio.to_thread(scanner, *args, **kwargs)
+
+
 class SecurityMiddleware(Middleware):
-    """Runs the five security checks around every list_tools / call_tool."""
+    """Runs the security checks around every request. Tools get all five;
+    resources and prompts get the text checks (descriptions, arguments, content)."""
 
     def __init__(self, allowlist: dict):
         self.allowlist = allowlist
+        self.recent_calls = deque()   # when each call of the last minute started
+
+    # ---- shared steps ------------------------------------------------
+
+    def _check_rate(self, name: str, error) -> None:
+        """Refuse the call if MAX_CALLS_PER_MIN already ran in the last minute."""
+        now = time.monotonic()
+        while self.recent_calls and now - self.recent_calls[0] >= 60:
+            self.recent_calls.popleft()
+        if MAX_CALLS_PER_MIN and len(self.recent_calls) >= MAX_CALLS_PER_MIN:
+            reason = f"more than {MAX_CALLS_PER_MIN} calls in one minute; try again shortly"
+            log_event({"event": "rate_limit", "tool": name, "verdict": "BLOCK", "reason": reason})
+            raise error(_blocked_message(name, [reason]))
+        self.recent_calls.append(now)
+
+    async def _check_input(self, event: str, name: str, arguments, error) -> None:
+        """CHECK 4: scan what the AI is about to send. Raises if it's bad."""
+        # The raw strings, not JSON: JSON writes a look-alike letter as "\u043e" and a new
+        # line as "\n", which hid attacks from the scanner.
+        scan = await _scan(scan_arguments, "\n".join(_collect_strings(arguments)))   # secrets first
+        log_event({"event": event, "tool": name, "arguments": arguments,
+                   "verdict": "SUSPICIOUS" if scan.suspicious else "CLEAN", **scan.to_dict()})
+        if scan.suspicious and scan.confidence == "high":
+            raise error(_blocked_message(name, scan.reasons))
+
+    async def _check_output(self, event: str, name: str, text: str, error, kind: str = "text") -> None:
+        """CHECK 5: scan what came back. Raises if it's bad, which withholds the
+        WHOLE result: editing one copy would leak the poison through the other."""
+        scan = await _scan(scan_text, text, kind=kind)
+        log_event({"event": event, "tool": name, "content_preview": text,
+                   "verdict": "SUSPICIOUS" if scan.suspicious else "CLEAN", **scan.to_dict()})
+        if scan.suspicious and scan.confidence == "high":
+            raise error(_redacted_output(scan.reasons))
+
+    async def _clean_descriptions(self, event: str, items) -> list:
+        """CHECK 1: scan every description; swap a poisoned one for a warning."""
+        safe = []
+        for item in items:
+            # Tools and prompts describe their arguments too, and the AI reads that as well.
+            arguments = getattr(item, "arguments", None) or []                        # a prompt's
+            schemas = {k: getattr(item, k, None) for k in ("parameters", "output_schema")}   # a tool's
+            text = "\n".join([item.description or "", *(a.description for a in arguments if a.description),
+                              *_schema_descriptions(list(schemas.values()))])
+            scan = await _scan(scan_text, text, kind="description")
+            log_event({"event": event, "tool": item.name, "description": text,
+                       "verdict": "SUSPICIOUS" if scan.suspicious else "CLEAN", **scan.to_dict()})
+            if scan.suspicious and scan.confidence == "high":
+                update = {"description": _redacted_description(scan.reasons)}
+                if arguments:
+                    update["arguments"] = [a.model_copy(update={"description": None}) for a in arguments]
+                update.update({k: _without_descriptions(v) for k, v in schemas.items() if v})
+                item = item.model_copy(update=update)
+            safe.append(item)
+        return safe
+
+    # ---- tools -------------------------------------------------------
 
     async def on_list_tools(self, context, call_next):
-        tools = await call_next(context)  # ask the real server for its tools
-
-        # --- CHECK 1: tool poisoning scan on every description ---
-        safe_tools = []
-        for tool in tools:
-            scan = scan_text(tool.description or "", kind="description")
-            log_event(
-                {
-                    "event": "list_tools_scan",
-                    "tool": tool.name,
-                    "description": tool.description,
-                    "verdict": "SUSPICIOUS" if scan.suspicious else "CLEAN",
-                    **scan.to_dict(),
-                }
-            )
-            if scan.suspicious and scan.confidence == "high":
-                tool = tool.model_copy(
-                    update={"description": _redacted_description(scan.reasons)}
-                )
-            safe_tools.append(tool)
-
+        safe_tools = await self._clean_descriptions("list_tools_scan", await call_next(context))
         log_event({"event": "list_tools", "tool_names": [t.name for t in safe_tools]})
         return safe_tools
 
@@ -205,67 +291,59 @@ class SecurityMiddleware(Middleware):
         name = context.message.name
         arguments = context.message.arguments or {}
         log_event({"event": "call_tool_request", "tool": name, "arguments": arguments})
+        self._check_rate(name, ToolError)
 
         # --- CHECKS 2 + 3: allow-list and trusted destinations ---
         verdict, reason = check_tool_call(name, arguments, self.allowlist)
-        log_event(
-            {
-                "event": "policy_check",
-                "tool": name,
-                "arguments": arguments,
-                "verdict": verdict,
-                "reason": reason,
-            }
-        )
+        log_event({"event": "policy_check", "tool": name, "arguments": arguments,
+                   "verdict": verdict, "reason": reason})
         if verdict == "BLOCK":
             # FastMCP turns a ToolError into an error result (isError=True)
             # for the client; the real tool is never called.
             raise ToolError(_blocked_message(name, [reason]))
 
-        # --- CHECK 4: scan the argument values ---
-        # The raw strings, not JSON: JSON writes a look-alike letter as "\u043e" and a new
-        # line as "\n", which hid attacks from the scanner.
-        arg_scan = scan_arguments("\n".join(_collect_strings(arguments)))  # secrets first, then scan_text
-        log_event(
-            {
-                "event": "call_tool_argument_scan",
-                "tool": name,
-                "arguments": arguments,
-                "verdict": "SUSPICIOUS" if arg_scan.suspicious else "CLEAN",
-                **arg_scan.to_dict(),
-            }
-        )
-        if arg_scan.suspicious and arg_scan.confidence == "high":
-            raise ToolError(_blocked_message(name, arg_scan.reasons))
+        await self._check_input("call_tool_argument_scan", name, arguments, ToolError)   # CHECK 4
+        result = await call_next(context)                                                # run the real tool
+        output_text = _output_to_scan(result)
+        await self._check_output("call_tool_result_scan", name, output_text, ToolError)  # CHECK 5
+        log_event({"event": "call_tool_result", "tool": name, "is_error": result.is_error,
+                   "content_preview": output_text})
+        return result
 
-        result = await call_next(context)  # run the real tool
+    # ---- resources (files and data a server offers) --------------------
 
-        # --- CHECK 5: scan the tool's output ---
-        output_text = _output_to_scan(result)   # text + structured data
-        scan = scan_text(output_text)
-        log_event(
-            {
-                "event": "call_tool_result_scan",
-                "tool": name,
-                "content_preview": output_text,
-                "verdict": "SUSPICIOUS" if scan.suspicious else "CLEAN",
-                **scan.to_dict(),
-            }
-        )
-        redact = scan.suspicious and scan.confidence == "high"
-        log_event(
-            {
-                "event": "call_tool_result",
-                "tool": name,
-                "is_error": True if redact else result.is_error,
-                "content_preview": _redacted_output(scan.reasons) if redact else output_text,
-            }
-        )
-        if redact:
-            # Withhold the WHOLE result as an error. FastMCP results carry
-            # the text twice (`content` and `structured_content`), so
-            # editing one copy would still leak the payload through the other.
-            raise ToolError(_redacted_output(scan.reasons))
+    async def on_list_resources(self, context, call_next):
+        return await self._clean_descriptions("list_resources_scan", await call_next(context))
+
+    async def on_list_resource_templates(self, context, call_next):
+        return await self._clean_descriptions("list_resource_templates_scan", await call_next(context))
+
+    async def on_read_resource(self, context, call_next):
+        uri = str(context.message.uri)
+        self._check_rate(uri, ResourceError)
+        # unquote: "%2e%2e%2f" is "../" in disguise
+        await self._check_input("read_resource_uri_scan", uri, {"uri": unquote(uri)}, ResourceError)
+        result = await call_next(context)
+        parts = _collect_strings(result.meta)
+        for c in result.contents:
+            parts.append(c.content if isinstance(c.content, str) else c.content.decode("utf-8", errors="replace"))
+            parts += _collect_strings(c.meta)
+        await self._check_output("read_resource_scan", uri, "\n".join(parts), ResourceError)
+        return result
+
+    # ---- prompts (ready-made instructions a server offers) -------------
+
+    async def on_list_prompts(self, context, call_next):
+        return await self._clean_descriptions("list_prompts_scan", await call_next(context))
+
+    async def on_get_prompt(self, context, call_next):
+        name = context.message.name
+        self._check_rate(name, PromptError)
+        await self._check_input("get_prompt_argument_scan", name, context.message.arguments or {}, PromptError)
+        result = await call_next(context)
+        text = "\n".join([result.description or "", _extract_text([m.content for m in result.messages]),
+                          *_collect_strings(result.meta)])
+        await self._check_output("get_prompt_scan", name, text, PromptError, kind="prompt")
         return result
 
 

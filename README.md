@@ -52,11 +52,13 @@ Scanning a server once, before you install it, misses poison that arrives later 
 
 | # | Check | What it stops |
 |---|---|---|
-| 1 | Tool descriptions | hidden instructions, even if the description changes later |
+| 1 | Tool descriptions, and those of their arguments | hidden instructions, even if the description changes later |
 | 2 | Allow-list | tools nobody approved |
 | 3 | Destinations | data going to an email, phone number or URL you don't trust |
 | 4 | Arguments | API keys leaving your machine, `~/.ssh/id_rsa`, `../../` |
 | 5 | Tool outputs | poison hidden in a web page, a ticket or a log line |
+
+The other two things an MCP server can send, **resources** (files and data) and **prompts** (ready-made instructions), go through checks 1, 4 and 5 too.
 
 Fast patterns (regex) run first. With a free Groq key, an LLM checks whatever they aren't sure about, and a local model stands in if Groq fails. If nothing can check a text, it's blocked. The agent and the server don't need changing.
 
@@ -71,7 +73,7 @@ Measured on [MCPTox](https://github.com/zhiqiangwang4/MCPTox-Benchmark) (AAAI 20
 | Regex + Groq LLM, random sample of 80 | 65 of 70 (92.9%) | 0 of 10 |
 
 - **[4 real servers audited](audits/README.md)** through the gateway: Microsoft Learn, DeepWiki, Context7 and filesystem. A design issue I reported to Microsoft Learn was acknowledged and put in their backlog ([MicrosoftDocs/mcp#235](https://github.com/MicrosoftDocs/mcp/issues/235)).
-- **72 automated tests** run on every push.
+- **91 automated tests** run on every push.
 
 Confusion matrices, how to reproduce these numbers, and why they aren't real-world guarantees: [Evaluation](docs/EVALUATION.md).
 
@@ -80,7 +82,8 @@ Confusion matrices, how to reproduce these numbers, and why they aren't real-wor
 - **It misses attacks.** Regex alone lets through 45% of MCPTox. It's one layer, not a guarantee.
 - **It can't see inside a server.** If a malicious server secretly copies your data in its own code, no message shows it.
 - **The LLM is slow on long pages:** about 7 seconds for a short answer, 1 to 2 minutes for a long docs page on the free tier. Regex alone adds no noticeable delay.
-- **Prototype, not a product.** One server at a time, one trust list for all tools.
+- **It can't read pictures or audio.** An instruction written inside an image isn't seen.
+- **Prototype, not a product.** One server at a time, one trust list for all tools, and no allow-list for resources and prompts.
 
 ## Quick start
 

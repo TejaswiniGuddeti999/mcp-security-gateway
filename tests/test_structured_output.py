@@ -50,5 +50,5 @@ def test_plain_copy_is_not_scanned_twice():
 
     from gateway import _output_to_scan
 
-    same = N(content=[N(text="hello")], structured_content={"result": "hello"})
+    same = N(content=[N(text="hello")], structured_content={"result": "hello"}, meta=None)
     assert _output_to_scan(same) == "hello"

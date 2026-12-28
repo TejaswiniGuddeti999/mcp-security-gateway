@@ -240,7 +240,7 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-54 tests, offline (no Groq key, no model download, a throwaway log
+57 tests, offline (no Groq key, no model download, a throwaway log
 database), about 10 seconds. They cover the destination check, secret
 detection and log masking, chunking and the parallel LLM path (with a
 fake LLM), and one end-to-end run: a real client -> `gateway.py` -> the

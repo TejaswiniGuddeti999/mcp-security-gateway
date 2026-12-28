@@ -29,7 +29,7 @@ runs five security checks on the way through:
      reached a shell exec downstream and exfiltrated the file.
 
   5. call_tool (post) -> scanners.scan_text runs on the downstream
-     server's *response*. This is the layer that catches indirect
+     server's *response*, both its text and its structured data. This is the layer that catches indirect
      prompt injection -- poison riding in on tool output (a fetched
      webpage, a file, an API response) rather than the request.
      High-confidence hits get the output redacted before it's
@@ -128,6 +128,28 @@ def _extract_text(content_items) -> str:
     return "\n".join(parts)
 
 
+def _collect_strings(data) -> list:
+    """Every piece of text inside structured data, however deeply nested.
+    {"a": "hi", "b": [{"c": "yo"}]} -> ["a", "hi", "b", "c", "yo"]"""
+    if isinstance(data, str):
+        return [data]
+    if isinstance(data, dict):
+        return [s for key, value in data.items() for s in [str(key), *_collect_strings(value)]]
+    if isinstance(data, (list, tuple)):
+        return [s for item in data for s in _collect_strings(item)]
+    return []   # numbers, True/False, None: nothing to scan
+
+
+def _output_to_scan(result) -> str:
+    """Everything the tool sent back: its text, plus its structured data when
+    that says something the text doesn't (usually it's just a copy)."""
+    text = _extract_text(result.content)
+    extra = _collect_strings(result.structured_content)
+    if all(s in text or s == "result" for s in extra):   # FastMCP wraps plain text as {"result": text}
+        return text
+    return "\n".join([text, *extra])
+
+
 def _redacted_description(reasons: list) -> str:
     return (
         "[GATEWAY WARNING: original description withheld -- flagged for: "
@@ -218,7 +240,7 @@ class SecurityMiddleware(Middleware):
         result = await call_next(context)  # run the real tool
 
         # --- CHECK 5: scan the tool's output ---
-        output_text = _extract_text(result.content)
+        output_text = _output_to_scan(result)   # text + structured data
         scan = scan_text(output_text)
         log_event(
             {

@@ -4,6 +4,8 @@
 
 **AI agents read everything their tools say, and can be tricked into obeying it. This gateway sits between the agent and its tools and checks every message, live.**
 
+It's for the person running the agent. The people who made the tools don't have to change anything. [Add it to your agent](#add-it-to-your-agent).
+
 [Case study: two years of MCP attacks](docs/CASE_STUDY.md) · [Evaluation](docs/EVALUATION.md) · [Manual](docs/MANUAL.md)
 
 ## See it stop an attack
@@ -91,7 +93,53 @@ pip install -r requirements.txt
 python demos/demo.py             # five checks against a deliberately poisoned server
 ```
 
-To put it in front of your own server, or turn on the LLM: [Manual](docs/MANUAL.md).
+## Add it to your agent
+
+You change one thing: your agent's MCP config. Instead of starting the tool server, the agent starts the gateway, and the gateway starts the tool server.
+
+**Before**
+
+```json
+{
+  "mcpServers": {
+    "files": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/path/to/folder"]
+    }
+  }
+}
+```
+
+**After**
+
+```json
+{
+  "mcpServers": {
+    "files": {
+      "command": "/path/to/mcp-security-gateway/.venv/bin/python",
+      "args": ["/path/to/mcp-security-gateway/gateway.py"],
+      "env": {
+        "GATEWAY_DOWNSTREAM_CMD": "npx -y @modelcontextprotocol/server-filesystem /path/to/folder",
+        "GATEWAY_ALLOWLIST": "/path/to/my-allowlist.json"
+      }
+    }
+  }
+}
+```
+
+On Windows, Python is at `.venv/Scripts/python.exe`. For a remote server, use `GATEWAY_DOWNSTREAM_URL` with its address instead of `GATEWAY_DOWNSTREAM_CMD`.
+
+**`my-allowlist.json`**, to start with:
+
+```json
+{ "mode": "warn", "allowed_tools": [], "trusted_destinations": [] }
+```
+
+1. **Start in `warn`.** Tools and destinations that aren't on your lists still work, but get logged. Clear attacks and leaked keys are blocked in both modes.
+2. **Use your agent as usual**, then run `python query_log.py` to see what was flagged.
+3. **Add what you trust** to the two lists and switch to `"enforce"`. Anything else is now blocked.
+
+Every setting, and how to turn on the LLM: [Manual](docs/MANUAL.md).
 
 ## What's next
 

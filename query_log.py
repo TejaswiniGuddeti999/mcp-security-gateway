@@ -11,9 +11,8 @@ Run after you've generated some traffic (e.g. `python demo.py`):
 """
 
 import sqlite3
-from pathlib import Path
 
-DB_FILE = Path(__file__).parent / "gateway_log.db"
+from storage import DB_FILE   # gateway_log.db here, or wherever GATEWAY_LOG_DB points
 
 
 def run(title: str, sql: str) -> None:
@@ -46,11 +45,11 @@ if __name__ == "__main__":
     )
 
     run(
-        "Every BLOCK, with reasons",
+        "Every BLOCK and FLAG, with reasons (FLAG = warn mode let it through)",
         """
-        SELECT ts, tool, reasons
+        SELECT ts, verdict, tool, reasons
         FROM events
-        WHERE verdict = 'BLOCK'
+        WHERE verdict IN ('BLOCK', 'FLAG')
         ORDER BY ts
         """,
     )

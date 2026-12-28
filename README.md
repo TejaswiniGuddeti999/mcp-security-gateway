@@ -71,7 +71,7 @@ Measured on [MCPTox](https://github.com/zhiqiangwang4/MCPTox-Benchmark) (AAAI 20
 | Regex + Groq LLM, random sample of 80 | 65 of 70 (92.9%) | 0 of 10 |
 
 - **[4 real servers audited](audits/README.md)** through the gateway: Microsoft Learn, DeepWiki, Context7 and filesystem. A design issue I reported to Microsoft Learn was acknowledged and put in their backlog ([MicrosoftDocs/mcp#235](https://github.com/MicrosoftDocs/mcp/issues/235)).
-- **69 automated tests** run on every push.
+- **72 automated tests** run on every push.
 
 Confusion matrices, how to reproduce these numbers, and why they aren't real-world guarantees: [Evaluation](docs/EVALUATION.md).
 

@@ -36,6 +36,7 @@ def main() -> None:
     if not args.llm:
         os.environ["GROQ_API_KEY"] = ""                   # no Groq
     os.environ["GATEWAY_LOCAL_FALLBACK"] = "1" if args.local else "0"
+    os.environ.setdefault("GATEWAY_LLM_TIMEOUT", "60")   # a benchmark can wait out the free tier's limits
     sys.path[:0] = [str(HERE.parent), str(HERE)]
     import scanners
     from eval_harness import withheld

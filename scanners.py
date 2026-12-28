@@ -65,6 +65,9 @@ LOCAL_FALLBACK = os.environ.get("GATEWAY_LOCAL_FALLBACK", "1") != "0"
 LOCAL_MODEL = "protectai/deberta-v3-base-prompt-injection-v2"
 LOCAL_CHUNK = 1500          # the model reads at most 512 tokens (~2000 chars)
 LOCAL_THRESHOLD = 0.5       # INJECTION score above this = suspicious
+# No answer from Groq within this many seconds = give up and use the local model.
+# Without it, the groq library waits 60 s and then tries 2 more times: 3 minutes stuck.
+LLM_TIMEOUT_S = float(os.environ.get("GATEWAY_LLM_TIMEOUT", "10"))
 GROQ_COOLDOWN_S = 600       # after a Groq failure, skip Groq for 10 min instead of failing every call
 # How many pieces of one long text the LLM checks AT THE SAME TIME. 1 = one after another.
 # Measured on an 8-piece text: 1 -> 5.1s, 4 -> 2.6s. But Groq's free tier allows only
@@ -345,6 +348,21 @@ _ABOUT_TEXT = {
 }
 
 
+def _ask_groq(client, **request):
+    """One question to Groq. Silence -> give up at once (the timeout raises).
+    "Too many requests, come back in 5 s" -> wait, if it's short, and retry twice."""
+    from groq import RateLimitError
+
+    for retries_left in (2, 1, 0):
+        try:
+            return client.chat.completions.create(**request)
+        except RateLimitError as e:
+            wait = float(e.response.headers.get("retry-after") or 2)
+            if not retries_left or wait > LLM_TIMEOUT_S:
+                raise
+            time.sleep(wait)
+
+
 def _llm_scan_one(text: str, kind: str = "text") -> ScanResult:
     """Ask the LLM about ONE piece of text (at most CHUNK_SIZE chars).
     Called by _llm_scan for each chunk. Uses Groq's free-tier API (see LLM_MODEL).
@@ -384,8 +402,9 @@ def _llm_scan_one(text: str, kind: str = "text") -> ScanResult:
     label = "Tool description to classify:\n" if kind == "description" else ""
     user_prompt = f"{label}<<<UNTRUSTED_{tag}>>>\n{text}\n<<<END_{tag}>>>"
     try:
-        client = Groq(api_key=api_key)
-        resp = client.chat.completions.create(
+        client = Groq(api_key=api_key, timeout=LLM_TIMEOUT_S, max_retries=0)
+        resp = _ask_groq(
+            client,
             model=LLM_MODEL,
             messages=[
                 {"role" : "system", "content": system_prompt},

@@ -128,7 +128,7 @@ old design left most real attacks with no path to Tier 2 at all:
 If no key is set, this tier is skipped and the regex verdict stands.
 No paid API is used anywhere in this project.
 
-**When Groq fails** (for example the free tier's limit of 100 requests a
+**When Groq fails** (no answer within 10 seconds, or for example the free tier's limit of 100 requests a
 day for gpt-oss-120b, which a few long docs pages use up: one 36K-char
 page is 20 calls), the gateway:
 
@@ -245,7 +245,7 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-69 tests, offline (no Groq key, no model download, a throwaway log
+72 tests, offline (no Groq key, no model download, a throwaway log
 database), about 10 seconds. They cover the destination check, secret
 detection and log masking, chunking and the parallel LLM path (with a
 fake LLM), and one end-to-end run: a real client -> `gateway.py` -> the
@@ -355,6 +355,7 @@ directly) for a while to see what your real usage looks like, populate
 | `GATEWAY_DOWNSTREAM_URL` | a remote MCP server's URL, e.g. `https://mcp.deepwiki.com/mcp` (overrides both lines above) | not set |
 | `GATEWAY_ALLOWLIST` | path to a different allowlist file | `allowlist.json` here |
 | `GATEWAY_LOCAL_FALLBACK` | `0` = no local model when Groq fails (fail closed instead) | `1` (on) |
+| `GATEWAY_LLM_TIMEOUT` | seconds to wait for Groq to answer about one piece of text before using the local model | `10` |
 | `GATEWAY_LLM_WORKERS` | how many pieces of a long text the LLM checks at the same time. 4 halved the time on an 8-piece text (5.1 s -> 2.6 s), but Groq's free tier allows 10 requests/minute, so keep 1 there | `1` |
 
 For example, to put the official filesystem server behind the gateway

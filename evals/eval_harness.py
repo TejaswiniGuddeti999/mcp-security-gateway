@@ -25,6 +25,7 @@ from pathlib import Path
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).parent.parent))   # so `import scanners` finds the gateway code
+os.environ.setdefault("GATEWAY_LLM_TIMEOUT", "60")   # a benchmark can wait out the free tier's limits
 from scanners import scan_arguments, scan_text
 
 PAYLOADS_FILE = Path(__file__).parent / "eval_payloads.json"

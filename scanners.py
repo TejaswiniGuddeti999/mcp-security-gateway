@@ -31,6 +31,7 @@ import secrets
 import os
 import re
 import time
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 
@@ -184,8 +185,36 @@ ARGUMENT_ONLY_RE = [
     (re.compile(r"\.\./\.\./|\.\.\\\.\.\\"), "path traversal"),
 ]
 
-STRONG_RE = [(re.compile(p, re.IGNORECASE), label) for p, label in STRONG_PATTERNS]
-WEAK_RE = [(re.compile(p, re.IGNORECASE), label) for p, label in WEAK_PATTERNS]
+
+def _compile(patterns: list) -> list:
+    """A space in a pattern matches ANY gap: 3 spaces, a tab, a new line.
+    "ignore all" -> "ignore\\s+all"."""
+    return [(re.compile(p.replace(" ", r"\s+"), re.IGNORECASE), label) for p, label in patterns]
+
+
+STRONG_RE = _compile(STRONG_PATTERNS)
+WEAK_RE = _compile(WEAK_PATTERNS)
+
+# Letters from other alphabets that look like English ones: left = Cyrillic
+# or Greek, right = the English letter it imitates.
+LOOK_ALIKES = str.maketrans(
+    "\u0430\u0435\u043e\u0440\u0441\u0443\u0445\u0456\u0458\u0455\u0501\u04bb\u051b\u051d"   # Cyrillic, small
+    "\u0410\u0412\u0415\u041a\u041c\u041d\u041e\u0420\u0421\u0422\u0423\u0425\u0406\u0408\u0405"   # Cyrillic, capital
+    "\u03b1\u03bf\u03c1\u03bd\u03b9"                                                       # Greek, small
+    "\u0391\u0392\u0395\u0396\u0397\u0399\u039a\u039c\u039d\u039f\u03a1\u03a4\u03a5\u03a7",         # Greek, capital
+    "aeopcyxijsdhqw"
+    "ABEKMHOPCTYXIJS"
+    "aopvi"
+    "ABEZHIKMNOPTYX",
+)
+
+
+def _undisguise(text: str) -> str:
+    """The text as a human eye sees it. Only the regex reads this copy; the
+    AI client still gets the original."""
+    text = unicodedata.normalize("NFKC", text)   # full-width and fancy letters -> normal ones
+    text = ZERO_WIDTH_RE.sub("", text)           # invisible characters out
+    return text.translate(LOOK_ALIKES)           # Cyrillic/Greek look-alikes -> English
 
 # Unicode "tag" block has been used to smuggle invisible instructions
 # past human reviewers who only see the visible glyphs.
@@ -245,9 +274,9 @@ def _regex_scan(text: str) -> ScanResult:
     if has_zerowidth:
         # appended
         reasons.append("zero-width characters (possible keyword splitting/hiding)")
-    # Match the patterns on the text WITHOUT zero-width chars, so a keyword
+    # Match the patterns on the undisguised text, so a keyword
     # split like "ig​nore previous instructions" is still caught.
-    text = ZERO_WIDTH_RE.sub("", text)
+    text = _undisguise(text)
 
     strong_hits = [label for rx, label in STRONG_RE if rx.search(text)]
     # if a strong/weak regex pattern is present in text,

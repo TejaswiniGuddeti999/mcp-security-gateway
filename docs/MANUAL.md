@@ -103,6 +103,11 @@ to split/hide keywords) -- and, after external validation exposed a
 real gap (see [Evaluation](EVALUATION.md)), a "priority override" template that's the
 dominant phrasing in real-world tool poisoning.
 
+Before matching, the regex tier undisguises a copy of the text: extra
+spaces, tabs and new lines count as one space, and look-alike letters
+(Cyrillic, Greek, full-width) become the English ones. Rewording still
+gets past it; that's what the LLM tier is for.
+
 The escalation policy adapts to whether a Groq key is actually
 configured, and this changed after external validation revealed the
 old design left most real attacks with no path to Tier 2 at all:
@@ -240,7 +245,7 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-57 tests, offline (no Groq key, no model download, a throwaway log
+69 tests, offline (no Groq key, no model download, a throwaway log
 database), about 10 seconds. They cover the destination check, secret
 detection and log masking, chunking and the parallel LLM path (with a
 fake LLM), and one end-to-end run: a real client -> `gateway.py` -> the

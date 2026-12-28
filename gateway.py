@@ -56,7 +56,6 @@ Run it with the MCP Inspector to test interactively:
     npx @modelcontextprotocol/inspector python gateway.py
 """
 
-import json
 import os
 import shlex
 import shutil
@@ -224,7 +223,9 @@ class SecurityMiddleware(Middleware):
             raise ToolError(_blocked_message(name, [reason]))
 
         # --- CHECK 4: scan the argument values ---
-        arg_scan = scan_arguments(json.dumps(arguments, default=str))  # secrets first, then scan_text
+        # The raw strings, not JSON: JSON writes a look-alike letter as "\u043e" and a new
+        # line as "\n", which hid attacks from the scanner.
+        arg_scan = scan_arguments("\n".join(_collect_strings(arguments)))  # secrets first, then scan_text
         log_event(
             {
                 "event": "call_tool_argument_scan",
